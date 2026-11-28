@@ -13,7 +13,7 @@ IMGAgent has two parts. The server receives webhook events and talks to GitHub. 
 | `imgagent/jobs.py` | Runs each command. It fetches tokens, makes a temporary clone of the repository, starts the matching script as a subprocess with the environment that script expects, and comments or opens the pull request. |
 | `imgagent/github.py` | GitHub App authentication (JWTs, installation tokens) and a small REST client. It uses the standard library and PyJWT. |
 | `scripts/repo/ask.py` | Answers a question for `ask`. |
-| `scripts/repo/update.py` | Edits existing files for `update`. |
+| `scripts/repo/update.py` | Edits existing files for `update`; with `MODE=change` also adds and deletes files for `change`. |
 | `scripts/repo/common.py` | Code shared by `ask.py` and `update.py`: which files of a target are read, and the calls to Claude. |
 | `scripts/docs/write_docs.py` | Builds `docs/` and the nav in `zensical.toml` for `make docs`. |
 | `scripts/signoff/assistant.py` | The signoff assistant for `@IMGAgent signoff`. |
@@ -22,7 +22,7 @@ IMGAgent has two parts. The server receives webhook events and talks to GitHub. 
 The scripts are the same code the GitHub Actions versions of these bots ran:
 
 - `scripts/docs/` comes from agent-sandbox's docs bot.
-- `scripts/repo/` holds `ask` and `update`.
+- `scripts/repo/` holds `ask`, `update` (also used by `change`) and `review`.
 - `scripts/signoff/` is extracted from the Signoff-Assistant and Signoff-Request workflows of `industrial-mathematics-group/.github`.
 
 `imgagent/jobs.py` starts each script with only the environment variables it needs, plus `PATH`, `HOME`, `LANG` and `SSL_CERT_FILE` when they are set. It logs the script's output line by line. For the signoff scripts it recreates what a GitHub Actions run would provide: `GITHUB_EVENT_PATH`, `GITHUB_REPOSITORY`, `GITHUB_TOKEN`, `GITHUB_API_URL`, `GITHUB_SERVER_URL` and a `GITHUB_OUTPUT` file.
@@ -65,8 +65,8 @@ The tests in `tests/` cover:
 - routing events to commands, and checking command targets
 - the webhook signature check
 - the HTTP server
-- which files `ask` and `update` read and which they may change
-- the branch, commit and pull request of `make` and `update`
+- which files `ask`, `update` and `change` read and which they may change, add or delete
+- the branch, commit and pull request of `make`, `update` and `change`
 
 The tests use a local git repository in place of GitHub.
 
@@ -82,10 +82,11 @@ pip install anthropic
 export ANTHROPIC_API_KEY=sk-ant-...
 TARGETS=docs,src python path/to/imgagent/scripts/repo/ask.py "How do I add a host to the allowlist?"
 TARGETS=docs CONTEXT=src python path/to/imgagent/scripts/repo/update.py "fix what is outdated"
+MODE=change TARGETS=docs CONTEXT=src python path/to/imgagent/scripts/repo/update.py "add a page on deployment"
 python path/to/imgagent/scripts/docs/write_docs.py make "optional hint for Claude"
 ```
 
-Without `SUMMARY_FILE` (for `update.py` and `write_docs.py`) or `ANSWER_FILE` (for `ask.py`), the script prints its result instead of writing it to a file. The [ask](../usage/ask.md), [update](../usage/update.md) and [make docs](../usage/make-docs.md) pages list each script's environment variables.
+Without `SUMMARY_FILE` (for `update.py` and `write_docs.py`) or `ANSWER_FILE` (for `ask.py`), the script prints its result instead of writing it to a file. The [ask](../usage/ask.md), [update](../usage/update.md), [change](../usage/change.md) and [make docs](../usage/make-docs.md) pages list each script's environment variables.
 
 ## Keep the signoff scripts in sync
 

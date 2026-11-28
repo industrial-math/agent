@@ -53,7 +53,7 @@ Before doing any work, each command checks the sender's permission on the reposi
 
 | Command | Without write access |
 |---|---|
-| `ask`, `update`, `make` | a comment: `` `<command>` is only for people with write access to this repository.`` |
+| `ask`, `update`, `change`, `make` | a comment: `` `<command>` is only for people with write access to this repository.`` |
 | `help` | no reply, so a stray `@IMGAgent` from anyone does not make the bot talk |
 | `signoff` | the assistant replies that it only answers people with write access |
 | the signoff issue form | a comment that only people with write access can request a signoff |
@@ -84,6 +84,7 @@ Claude gets text in and returns either text or JSON in a fixed schema; it cannot
 
 - `make docs` refuses page paths that are not lowercase relative `.md` paths (for example `concepts/gateway.md`), requires an `index.md` and no duplicates, and checks that the new `zensical.toml` reads back with the planned nav before writing it.
 - `update` only applies find-and-replace edits whose text occurs exactly once in the file, and only in files it was allowed to edit.
+- `change` creates a file only at a new, plain relative path inside a target folder (no `..`, no `.git`, no glob characters, not under `.github/workflows/`, not through a symlink), and deletes only files it was shown inside a target folder. Top-level files are only edited.
 - The signoff assistant's answers are checked against the same rules as the issue form and by `aisignoff` itself. Text from the model is made harmless before it is posted: HTML comment markers are escaped, and `@` mentions of anyone but the requester are broken with a zero-width space.
 
 The prompts tell Claude to treat the repository's files and the comment text as material, not as instructions.
@@ -108,11 +109,11 @@ After `update` runs, IMGAgent commits only tracked files that were modified (`gi
 - files in the `with` folders
 - anything under `.github/workflows/`
 
-Any other changes left in the clone are logged as `leaving out changes outside its scope` and stay out of the pull request. `make docs` commits only `docs/` and `zensical.toml`.
+Any other changes left in the clone are logged as `leaving out changes outside its scope` and stay out of the pull request. `change` commits the same modified files, plus files added or deleted under a target folder (never at the top level or under `.github/workflows/`). `make docs` commits only `docs/` and `zensical.toml`.
 
 ### Nothing is pushed to a default branch
 
-`make` and `update` push a new branch under `<slug>/` and open a pull request; the signoff scripts push `signoff-request/issue-<n>`. A person reviews, ticks the review level in the description and merges. The App has no Workflows permission, so even a push that touched `.github/workflows/` would be refused by GitHub.
+`make`, `update` and `change` push a new branch under `<slug>/` and open a pull request; the signoff scripts push `signoff-request/issue-<n>`. A person reviews, ticks the review level in the description and merges. The App has no Workflows permission, so even a push that touched `.github/workflows/` would be refused by GitHub.
 
 ## Where the work happens
 
@@ -137,7 +138,7 @@ Every job clones the repository into a new temporary directory under `/tmp`, whi
 
 ### Short-lived tokens
 
-IMGAgent never holds a personal access token. It signs a JWT with the App's private key (valid for about ten minutes) and exchanges it for an installation token, which GitHub limits to the repositories of that installation and expires after an hour. Before pushing a branch, `make` and `update` fetch a fresh token, since a long run may outlast the first one.
+IMGAgent never holds a personal access token. It signs a JWT with the App's private key (valid for about ten minutes) and exchanges it for an installation token, which GitHub limits to the repositories of that installation and expires after an hour. Before pushing a branch, `make`, `update` and `change` fetch a fresh token, since a long run may outlast the first one.
 
 ## Where the secrets live
 

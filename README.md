@@ -8,8 +8,9 @@ or a comment, GitHub sends the event to this server, and IMGAgent answers as `im
 | `@IMGAgent signoff` and your words | new issue or issue comment | Claude turns them into the answers of the signoff form; IMGAgent opens a `SIGNOFF.toml` pull request, or asks what is missing |
 | `@IMGAgent ask <folders> [with <folders>]` and a question | anywhere in a comment or a new issue | Claude answers from the files in those folders, e.g. `ask docs` or `ask docs,src` |
 | `@IMGAgent update <folders> [with <folders>]` and a task | anywhere in a comment or a new issue | Claude carries out a small task by editing existing files in the folders and at the top level, reading the `with` folders; IMGAgent opens a pull request |
+| `@IMGAgent change <folders> [with <folders>]` and a task | anywhere in a comment or a new issue | like `update`, but Claude may also add and delete files in the folders (top-level files are still only edited); IMGAgent opens a pull request |
 | `@IMGAgent review <folders> [with <folders>]` and an optional focus | anywhere in a comment or a new issue | Claude (Sonnet, low effort) gives a quick review of the folders, checked against the `with` folders; IMGAgent records it as an aisignoff A1 attestation of each file with that file's findings in `reviews/` and opens a pull request |
-| `@IMGAgent make docs [with <folders>]` and a hint | anywhere in a comment or a new issue | Claude rebuilds `docs/` from the code (or only from the `with` folders); IMGAgent opens a pull request |
+| `@IMGAgent make docs [with <folders>]` and a hint | anywhere in a comment or a new issue | Claude rebuilds all of `docs/` and its nav from the code (or only from the `with` folders); IMGAgent opens a pull request |
 | `@IMGAgent setup reuse`, `aisignoff`, `citation` or `docs` | anywhere in a comment or a new issue | IMGAgent posts a template for `REUSE.toml`, `SIGNOFF.toml`, `CITATION.cff` or `zensical.toml` with defaults filled in; ticking its **Done** box opens the pull request, without AI |
 | `@IMGAgent help` | anywhere in a comment or a new issue | the list of commands |
 | the issue form *Signoff: declare or attest files* | new or edited issue | IMGAgent opens the `SIGNOFF.toml` pull request, without AI (`IMGAGENT_SIGNOFF_FORM`) |
@@ -34,6 +35,7 @@ the docs still describe the old commands; bring them in line with the code
 | `ask docs,src` | `docs`, `src` | nothing |
 | `update src` | `src` and the top-level files (`pyproject.toml`, `README.md`, ...) | existing files among those, never `.github/workflows/` |
 | `update docs with src` | `docs`, the top-level files and `src` | existing files in `docs` and at the top level |
+| `change docs with src` | the same | files in `docs`, which it may also add and delete, and existing top-level files |
 | `review docs with src` | `docs` and `src` | nothing; the pull request only adds an A1 record to `reviews/` |
 | `make docs` | all the code | `docs/` and `zensical.toml`, creating and removing pages |
 | `make docs with src` | `src` and the top-level files | the same |
@@ -52,8 +54,10 @@ form. No model is involved, so the pull requests are declared G0. An existing fi
 | `setup docs` | site name, description, address | `zensical.toml` as `make docs` writes it, with the nav of the pages in `docs/` (and a `docs/index.md` if missing) |
 
 `update` never creates, deletes or renames a file: it is for small tasks over several files, such as
-`update src` + "require Python 3.13" or `update docs with src` + "fix what is outdated". `make` creates files,
-which depends much more on the task, so it only knows `docs` for now. What one command reads is limited to about
+`update src` + "require Python 3.13" or `update docs with src` + "fix what is outdated". `change` is the general
+form: the same, but it may also add and delete files inside the folders you name (a rename is both), such as
+`change docs with src` + "add a page on deployment" or `change examples` + "drop the examples for the old API".
+`make docs` is the full rebuild of a Zensical site from the code. What one command reads is limited to about
 150k tokens; name smaller folders for more.
 
 Only people with write access to the repository are answered, never bots. Nothing is pushed to a default branch:
@@ -163,7 +167,7 @@ Nothing to add. To move a repository over from the GitHub Actions bots, delete t
 caller while `IMGAGENT_SIGNOFF_FORM=true`), so two bots don't answer the same thing.
 
 - `make docs` writes a Zensical site: `docs/` and `zensical.toml`. Without them, it creates both (a complete `zensical.toml` with theme, Markdown extensions and nav); an existing `zensical.toml` keeps everything but its `nav`.
-  `ask` and `update` only need the folders you name.
+  `ask`, `update` and `change` only need the folders you name.
 - `signoff` and the form need a `SIGNOFF.toml` (`aisignoff init`, or `@IMGAgent setup aisignoff`). The pull requests follow the organisation's
   PR template, so *PR-signoff* checks them; as an App's pull requests, they start the repository's checks.
 - Optional `.github/imgagent.toml` on the default branch, to tell Claude more than the repository description:
@@ -180,7 +184,7 @@ url = "https://industrial-mathematics-group.github.io/agent-sandbox/"   # "none"
 All in `.env` (see `.env.example`): the App (`IMGAGENT_APP_ID`, `IMGAGENT_WEBHOOK_SECRET`, the private key as the
 file `imgagent.pem` or `IMGAGENT_PRIVATE_KEY`), `IMGAGENT_ALLOWED_OWNERS`, `ANTHROPIC_API_KEY`, and optionally
 `IMGAGENT_HANDLE`, `IMGAGENT_SIGNOFF_FORM`, `IMGAGENT_WORKERS` and the models (`ASK_MODEL` default
-`claude-haiku-5-5` for `ask`, `WRITER_MODEL` default `claude-opus-5-5` and `WRITER_EFFORT` for `update` and `make`,
+`claude-haiku-5-5` for `ask`, `WRITER_MODEL` default `claude-opus-5-5` and `WRITER_EFFORT` for `update`, `change` and `make`,
 `SIGNOFF_MODEL` default `claude-sonnet-5-5` with `SIGNOFF_MODEL_NAME`, keep both in step; `REVIEW_MODEL` default
 `claude-sonnet-5-5` with `REVIEW_MODEL_NAME` and `REVIEW_EFFORT` default `low` for `review`). The old names
 `DOCS_ASK_MODEL`, `DOCS_WRITER_MODEL` and `DOCS_WRITER_EFFORT` still work.
@@ -193,7 +197,9 @@ file `imgagent.pem` or `IMGAGENT_PRIVATE_KEY`), `IMGAGENT_ALLOWED_OWNERS`, `ANTH
   run. The models have no tools: they return text or a fixed JSON schema, which the scripts check.
 - Folders are checked twice: by name when the command is read, and in the clone (they must exist and stay inside
   the repository, also through symlinks). `update` commits only modified tracked files under its target folders or
-  at the top level, never the `with` folders; anything else the script left in the clone stays out of the pull request.
+  at the top level, never the `with` folders; `change` also commits files added or deleted under its target folders
+  (never at the top level or in `.github/workflows/`); anything else the script left in the clone stays out of the
+  pull request.
 - `setup reuse` fetches the license texts for `LICENSES/` from the SPDX license list
   (`raw.githubusercontent.com/spdx/license-list-data`); nothing else is fetched besides GitHub's API and clones.
 - Each job works in a temporary clone that is deleted afterwards. The container runs as an unprivileged user on a
@@ -209,8 +215,8 @@ python -m pytest tests
 ```
 
 `tests/` covers the routing of events to commands and the target checks, the signature check, the HTTP server,
-which files `ask` and `update` read and may change, and the branch, commit and pull request of `make` and
-`update`, with a local git repository instead of GitHub.
+which files `ask`, `update` and `change` read and may change or add, and the branch, commit and pull request of
+`make`, `update` and `change`, with a local git repository instead of GitHub.
 
 When the bots change in `industrial-mathematics-group/.github`, copy the Python step of
 `.github/workflows/signoff-assistant.yml` and `signoff-request.yml` into `scripts/signoff/assistant.py` and

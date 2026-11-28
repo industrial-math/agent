@@ -118,7 +118,7 @@ For each webhook delivery, the server requests a token for the installation that
 
 The token is not narrowed to the single repository of the event, because the signoff scripts also read the organisation's pull request template from its `.github` repository.
 
-The token is used to clone the repository (as `https://x-access-token:<token>@github.com/<owner>/<repo>.git`) and for all API calls of the job. `make docs` and `update` can run for a long time, so before they push their branch they get a fresh token and set it on the clone's `origin`. The signoff form job also gets a fresh token when it starts.
+The token is used to clone the repository (as `https://x-access-token:<token>@github.com/<owner>/<repo>.git`) and for all API calls of the job. `make docs`, `update` and `change` can run for a long time, so before they push their branch they get a fresh token and set it on the clone's `origin`. The signoff form job also gets a fresh token when it starts.
 
 ## Related settings
 

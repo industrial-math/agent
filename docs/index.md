@@ -11,7 +11,8 @@ IMGAgent is a GitHub App webhook server. It receives `issues` and `issue_comment
 | `@IMGAgent signoff` and your words | new issue or issue comment | Claude turns your words into the answers of the signoff form. IMGAgent opens a `SIGNOFF.toml` pull request, or asks what is missing. |
 | `@IMGAgent ask <folders> [with <folders>]` and a question | anywhere in a comment or a new issue | Claude answers from the files in those folders, e.g. `ask docs` or `ask docs,src`. |
 | `@IMGAgent update <folders> [with <folders>]` and a task | anywhere in a comment or a new issue | Claude carries out a small task by editing existing files in the folders and at the top level, and reads the `with` folders. IMGAgent opens a pull request. |
-| `@IMGAgent make docs [with <folders>]` and a hint | anywhere in a comment or a new issue | Claude rebuilds `docs/` from the code, or only from the `with` folders. IMGAgent opens a pull request. |
+| `@IMGAgent change <folders> [with <folders>]` and a task | anywhere in a comment or a new issue | Like `update`, but Claude may also add and delete files in the folders. IMGAgent opens a pull request. |
+| `@IMGAgent make docs [with <folders>]` and a hint | anywhere in a comment or a new issue | Claude rebuilds all of `docs/` from the code, or only from the `with` folders. IMGAgent opens a pull request. |
 | `@IMGAgent help` | anywhere in a comment or a new issue | IMGAgent replies with the list of commands. |
 | the issue form *Signoff: declare or attest files* | new or edited issue | IMGAgent opens the `SIGNOFF.toml` pull request without AI. This is controlled by `IMGAGENT_SIGNOFF_FORM`. |
 
@@ -22,7 +23,7 @@ A command starts with an action, then the folders, then the text:
 the docs still describe the old commands; bring them in line with the code
 ```
 
-See [Commands](usage/index.md) for the full syntax. Each command also has its own page: [ask](usage/ask.md), [update](usage/update.md), [make docs](usage/make-docs.md) and [signoff](usage/signoff.md).
+See [Commands](usage/index.md) for the full syntax. Each command also has its own page: [ask](usage/ask.md), [update](usage/update.md), [change](usage/change.md), [make docs](usage/make-docs.md) and [signoff](usage/signoff.md).
 
 ## How a command becomes a pull request
 

@@ -6,7 +6,7 @@ A repository needs no workflow files or other setup for IMGAgent to work in it. 
 
 | Command | What the repository needs |
 |---|---|
-| `ask`, `update` | Only the folders or files you name. Each one must exist in the repository. |
+| `ask`, `update`, `change` | Only the folders or files you name. Each one must exist in the repository. |
 | `make docs` | Nothing. It creates `docs/` and `zensical.toml` if they are missing. |
 | `signoff` and the signoff issue form | A `SIGNOFF.toml`, created once with `aisignoff init`. |
 | `help` | Nothing. |
@@ -19,7 +19,7 @@ A repository needs no workflow files or other setup for IMGAgent to work in it. 
 - **With an existing `zensical.toml`:** IMGAgent keeps everything in it and replaces only `nav`.
 
 !!! warning
-    `make docs` is a full rebuild. Every Markdown page under `docs/` is rewritten, and pages that are not in the new plan are removed. Other files in `docs/`, such as images, stay. If you want to keep hand-written pages, restore them during review of the pull request. For small changes to existing pages, use `@IMGAgent update docs with src` instead.
+    `make docs` is a full rebuild. Every Markdown page under `docs/` is rewritten, and pages that are not in the new plan are removed. Other files in `docs/`, such as images, stay. If you want to keep hand-written pages, restore them during review of the pull request. For small changes to existing pages, use `@IMGAgent update docs with src` instead, and `@IMGAgent change docs with src` to also add or remove a few pages.
 
 See [make docs](../usage/make-docs.md) for details.
 
@@ -63,7 +63,7 @@ If IMGAgent and the old workflows both run in a repository, both bots answer the
 
 ## Publishing the docs on GitHub Pages
 
-The GitHub App has no *Workflows* permission, and IMGAgent never changes `.github/workflows/`. Neither `make docs` nor `update` can add a Pages workflow, so add one by hand once.
+The GitHub App has no *Workflows* permission, and IMGAgent never changes `.github/workflows/`. Neither `make docs` nor `update` or `change` can add a Pages workflow, so add one by hand once.
 
 1. In the repository, open *Settings → Pages* and set *Source* to *GitHub Actions*.
 2. Add a workflow such as `.github/workflows/docs.yml`:

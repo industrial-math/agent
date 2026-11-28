@@ -90,7 +90,7 @@ When an event does not contain a command, the response is `202 ignored:` followe
 `the edit didn't turn a comment without a command into one`
 :   Editing a comment runs its command only if the old text had no command that ran. This means fixing a typo in a working command does not run it a second time.
 
-`@IMGAgent found but no command: write @IMGAgent <ask|update|make|help> ...`
+`@IMGAgent found but no command: write @IMGAgent <ask|update|change|make|setup|help> ...`
 :   The handle is there, but no command follows it. A common cause is a command inside a code block or a quoted line (`> ...`), because these are skipped. Another is `@IMGAgent signoff` in a closed issue, a pull request, or an issue made with the signoff form, because the assistant only answers in open issues. See [Commands](../usage/index.md).
 
 ## The job was queued but nobody answered
@@ -99,7 +99,7 @@ These are the cases where a delivery says `queued ...` but no comment appears.
 
 - **`help` from someone without write access.** `help` gets no reply in this case, so a mention by anyone cannot make the bot talk. The log shows `<login> has read permission on <repo>: not answering`. Other commands get a reply instead: ``` `@IMGAgent ask docs` is only for people with write access to this repository. ```
 - **An edited or reopened issue that IMGAgent already answered.** A command in an issue runs on edit or reopen only while IMGAgent has not commented on the issue yet. Only the first 100 comments are checked. The log shows `not run, IMGAgent already commented on this issue (write a new comment instead)`. Write the command in a new comment.
-- **A job is waiting.** Jobs run on `IMGAGENT_WORKERS` threads, which is 2 by default. `make` and `update` in the same repository run one after the other, as do jobs in the same issue. A long `make docs` can therefore delay the next one.
+- **A job is waiting.** Jobs run on `IMGAGENT_WORKERS` threads, which is 2 by default. `make`, `update` and `change` in the same repository run one after the other, as do jobs in the same issue. A long `make docs` can therefore delay the next one.
 
 Most jobs add an eyes reaction to the comment when they start. If the reaction appears but no answer follows, the job is still running or has failed.
 
@@ -116,7 +116,7 @@ In the log, look for `<kind> failed for <repo>#<number>` followed by a traceback
 | `ask.py failed`, `write_docs.py failed`, `update.py failed`, `assistant.py failed`, `request.py failed` | The script exited with an error. Its output, logged just before this line, says why. |
 | `Claude declined this request.` | The model refused. Rephrase the question, task or hint. |
 | `The answer hit max_tokens (...) and was cut off.` | One answer was too long. For `make docs`, ask for smaller pages in the hint. |
-| `TimeoutExpired` | The script ran longer than its limit: 5 minutes for `ask`, 45 minutes for `make` and `update`, and 10 minutes for the signoff scripts. |
+| `TimeoutExpired` | The script ran longer than its limit: 5 minutes for `ask`, 45 minutes for `make`, `update` and `change`, and 10 minutes for the signoff scripts. |
 | `GitHub API 4xx: ...` | A GitHub call was refused, for example because a permission is missing. |
 
 If the failure comment itself cannot be posted, the log shows `could not report the failure`.
@@ -130,22 +130,22 @@ These replies come from IMGAgent when the command cannot be carried out as writt
 | `` `ask` needs a folder: ...`` | Name at least one folder, such as `@IMGAgent ask docs`. |
 | `` `<x>` is not a path in this repository I can use`` | The name was refused before cloning. `..`, absolute paths, `.git` and glob characters are not allowed. |
 | ``there is no `<x>` in this repository`` | The path does not exist on the default branch, or it is a symlink that points outside the repository. Paths are case-sensitive. |
-| `` `make` only knows `docs` for now`` | Use `make docs`. To change existing files elsewhere, use `update`. |
+| `` `make` only knows `docs` `` | Use `make docs`. To change files elsewhere, use `change` (or `update` for edits only). |
 | `commands are now action then target` | Write `@IMGAgent ask docs`, not `@IMGAgent docs ask`. |
 | ``I don't know `...` `` | The text starts with `@IMGAgent` followed by an unknown word. The reply lists the commands. |
-| `write your question after ...` / `write what to do after ...` | `ask` and `update` need text after the folders. |
+| `write your question after ...` / `write what to do after ...` | `ask`, `update` and `change` need text after the folders. |
 
 ### Folders that are too large
 
-`ask` and `update` read at most about 150,000 tokens of text. That is about 600,000 characters, and files over 200 kB are skipped. If the folders are larger, the reply is:
+`ask`, `update` and `change` read at most about 150,000 tokens of text. That is about 600,000 characters, and files over 200 kB are skipped. If the folders are larger, the reply is:
 
 > `src` is too large to read at once: about 210,000 tokens in 840 files, the limit is about 150,000. Name smaller folders.
 
-For `ask` this text is the answer. For `update` it appears as the first line of a "nothing needed to change" style reply. Name subfolders instead, for example `src/package` rather than `src`. See [ask](../usage/ask.md) and [update](../usage/update.md).
+For `ask` this text is the answer. For `update` and `change` it appears as the first line of a "nothing needed to change" style reply. Name subfolders instead, for example `src/package` rather than `src`. See [ask](../usage/ask.md) and [update](../usage/update.md).
 
 ### Nothing changed
 
-`make docs` and `update` reply without a pull request when no file in scope changed. `make docs` replies with ``@you `make docs`: ...``, and `update` replies with ``@you `update ...`: ...``. The rest of the reply is the first line of the summary. For `update`, only modifications of existing tracked files under the target folders or at the top level count. Files under `.github/workflows/` never count. Anything else the script changed is left out, and the log shows `leaving out changes outside its scope: ...`.
+`make docs`, `update` and `change` reply without a pull request when no file in scope changed. `make docs` replies with ``@you `make docs`: ...``, and `update` and `change` reply with ``@you `update ...`: ...`` or ``@you `change ...`: ...``. The rest of the reply is the first line of the summary. For `update`, only modifications of existing tracked files under the target folders or at the top level count; for `change`, also files added or deleted under the target folders. Files under `.github/workflows/` never count. Anything else the script changed is left out, and the log shows `leaving out changes outside its scope: ...`.
 
 ## Problems inside the pull request
 
@@ -153,7 +153,7 @@ Some problems do not stop the job. Instead, they are reported in the pull reques
 
 - **The nav could not be updated.** If `make docs` cannot write a `zensical.toml` that reads back with the planned nav, it keeps the pages. The description then says **The nav in `zensical.toml` could not be updated** and gives the `nav = [...]` block to paste by hand. See [make docs](../usage/make-docs.md).
 - **Edits that could not be applied.** `update` makes find-and-replace edits. An edit whose text is not found exactly once is skipped, and the file's line in the description says `N edit(s) could not be applied (text not found exactly once), please check this file by hand.`
-- **Skipped files.** If the plan wanted to change a file that `update` may not touch, the description lists it as **skipped** together with what was wanted.
+- **Skipped files.** If the plan wanted to change a file that `update` or `change` may not touch, or `change` wanted to add or delete a file outside the target folders, the description lists it as **skipped** together with what was wanted.
 - **The requester is not assigned.** If assigning fails, the pull request is still opened, and the log shows `could not assign <login>: ...`.
 
 ## Signoff

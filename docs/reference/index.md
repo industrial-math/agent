@@ -88,8 +88,8 @@ See [Expose it to GitHub](../getting-started/expose.md) for when to change that 
 | Variable | Old name | Default | Used by |
 |---|---|---|---|
 | `ASK_MODEL` | `DOCS_ASK_MODEL` | `claude-haiku-5-5` | `ask` |
-| `WRITER_MODEL` | `DOCS_WRITER_MODEL` | `claude-opus-5-5` | `update` and `make` |
-| `WRITER_EFFORT` | `DOCS_WRITER_EFFORT` | `medium` | `update` and `make` |
+| `WRITER_MODEL` | `DOCS_WRITER_MODEL` | `claude-opus-5-5` | `update`, `change` and `make` |
+| `WRITER_EFFORT` | `DOCS_WRITER_EFFORT` | `medium` | `update`, `change` and `make` |
 | `SIGNOFF_MODEL` | | `claude-sonnet-5-5` | `signoff` |
 | `SIGNOFF_MODEL_NAME` | | `Claude Sonnet 5.5 (Anthropic)` | `signoff` |
 | `SIGNOFF_EFFORT` | | `medium` | `signoff` |
@@ -104,7 +104,7 @@ The old `DOCS_*` names date from when every command was about `docs/`. They stil
 Where the model names show up:
 
 - `ASK_MODEL` is named in the footer of every answer.
-- `WRITER_MODEL` is named in the commit message of `make` and `update` pull requests. The pull request's AI declaration ticks *Claude Opus*, *Claude Sonnet* or *Claude Fable* when the model id contains `opus`, `sonnet` or `fable`; otherwise it ticks *Other* with the model id. See [Pull requests](../usage/pull-requests.md).
+- `WRITER_MODEL` is named in the commit message of `make`, `update` and `change` pull requests. The pull request's AI declaration ticks *Claude Opus*, *Claude Sonnet* or *Claude Fable* when the model id contains `opus`, `sonnet` or `fable`; otherwise it ticks *Other* with the model id. See [Pull requests](../usage/pull-requests.md).
 - `SIGNOFF_MODEL_NAME` is the human-readable name of `SIGNOFF_MODEL`, shown in the assistant's comments and recorded in the signoff pull request. Change both together.
 
 ## Set by the image

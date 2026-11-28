@@ -21,6 +21,7 @@ nav = [
     "usage/index.md",
     "usage/ask.md",
     "usage/update.md",
+    "usage/change.md",
     "usage/make-docs.md",
     "usage/review.md",
     "usage/setup.md",
