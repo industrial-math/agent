@@ -8,7 +8,8 @@ You talk to IMGAgent by writing a command in an issue or a comment. This page co
 |---|---|---|
 | `@IMGAgent ask <folders> [with <folders>]` and a question | Claude answers from the files in those folders | [ask](ask.md) |
 | `@IMGAgent update <folders> [with <folders>]` and a task | Claude edits existing files in the folders and at the top level, reading the `with` folders; IMGAgent opens a pull request | [update](update.md) |
-| `@IMGAgent make docs [with <folders>]` and a hint | Claude rebuilds `docs/` from the code (or only from the `with` folders); IMGAgent opens a pull request | [make docs](make-docs.md) |
+| `@IMGAgent change <folders> [with <folders>]` and a task | like `update`, but Claude may also add and delete files in the folders; IMGAgent opens a pull request | [change](change.md) |
+| `@IMGAgent make docs [with <folders>]` and a hint | Claude rebuilds all of `docs/` and its nav from the code (or only from the `with` folders); IMGAgent opens a pull request | [make docs](make-docs.md) |
 | `@IMGAgent review <folders> [with <folders>]` and an optional focus | a quick Claude review of the folders, checked against the `with` folders; IMGAgent records it as an aisignoff A1 attestation in a pull request | [review](review.md) |
 | `@IMGAgent setup reuse\|aisignoff\|citation\|docs` | a template for `REUSE.toml`, `SIGNOFF.toml`, `CITATION.cff` or `zensical.toml` with defaults filled in; ticking **Done** opens a pull request, without AI | [setup](setup.md) |
 | `@IMGAgent signoff` and your words | records how files were made and reviewed: a `SIGNOFF.toml` pull request | [signoff](signoff.md) |
@@ -18,7 +19,7 @@ The issue form *Signoff: declare or attest files* also leads to a `SIGNOFF.toml`
 
 ## Syntax
 
-`ask`, `update`, `make` and `review` follow the same pattern: action, then folders, then text.
+`ask`, `update`, `change`, `make` and `review` follow the same pattern: action, then folders, then text.
 
 ```
 @IMGAgent <action> <folders> [with <folders>]
@@ -33,7 +34,7 @@ the docs still describe the old commands; bring them in line with the code
 ```
 
 Action
-:   `ask`, `update`, `make`, `review`, `setup` or `help`. Case does not matter. `setup` takes `reuse`, `aisignoff`, `citation` or `docs` instead of folders, and no text; see [setup](setup.md).
+:   `ask`, `update`, `change`, `make`, `review`, `setup` or `help`. Case does not matter. `setup` takes `reuse`, `aisignoff`, `citation` or `docs` instead of folders, and no text; see [setup](setup.md).
 
 Folders
 :   A comma-separated list of folders or files of the repository, as relative paths such as `docs`, `src/package` or `pyproject.toml`. Spaces around the commas are fine (`docs, src`). A path may be wrapped in backticks, and a leading `./` or trailing `/` is dropped. Duplicates are ignored.
@@ -42,7 +43,7 @@ Folders
 :   Optional, and only on the same line as the command. These folders are read but never changed. For `ask` it makes no difference whether a folder comes before or after `with`. A folder that already appears before `with` is dropped from the `with` list.
 
 Text
-:   The question (`ask`), task (`update`) or hint (`make`). It may start on the same line as the command or on the next one, and may span several lines. Start it on the next line if its first word is "with", so it is not read as a `with` list.
+:   The question (`ask`), task (`update`, `change`) or hint (`make`). It may start on the same line as the command or on the next one, and may span several lines. Start it on the next line if its first word is "with", so it is not read as a `with` list.
 
 Text written before the command in the same comment counts too: everything before and after the command becomes the question, task or hint.
 
@@ -62,9 +63,9 @@ A refused path gets a help reply naming it. When the job runs, each path is chec
 
 ### Limits per action
 
-- `ask`, `update`, `make` and `review` all need at least one folder after the action. Without one, IMGAgent replies with help explaining the usage.
-- `make` only knows `docs` for now. `make src` gets a help reply suggesting `update src` instead.
-- `ask` without a question and `update` without a task get a reply asking for it. For `make` and `review`, the text is optional.
+- `ask`, `update`, `change`, `make` and `review` all need at least one folder after the action. Without one, IMGAgent replies with help explaining the usage.
+- `make` only knows `docs`. `make src` gets a help reply suggesting `change src` instead.
+- `ask` without a question and `update` or `change` without a task get a reply asking for it. For `make` and `review`, the text is optional.
 
 ## Where commands are recognised
 
@@ -109,13 +110,13 @@ Only people with write, maintain or admin permission on the repository are answe
 
 | Command | Without write access |
 |---|---|
-| `ask`, `update`, `make`, `review`, `setup` | a reply that the command is only for people with write access |
+| `ask`, `update`, `change`, `make`, `review`, `setup` | a reply that the command is only for people with write access |
 | `help` and help replies for mistakes | no reply |
 
 ## What happens after a command
 
-When `ask`, `update` or `make` starts from a comment, IMGAgent adds an :eyes: reaction to it. The answer or the link to the pull request comes as a new comment that mentions you. Pull requests opened by `update` and `make` are described in [pull requests](pull-requests.md).
+When `ask`, `update`, `change` or `make` starts from a comment, IMGAgent adds an :eyes: reaction to it. The answer or the link to the pull request comes as a new comment that mentions you. Pull requests opened by `update`, `change` and `make` are described in [pull requests](pull-requests.md).
 
 If a job fails, IMGAgent comments that it couldn't finish, and the details are in the server log; see [troubleshooting](../operations/troubleshooting.md).
 
-`update`, `make`, `review` and `setup` jobs in the same repository run one after the other. Other jobs run one after the other per issue. See [HTTP endpoints](../reference/http-endpoints.md).
+`update`, `change`, `make`, `review` and `setup` jobs in the same repository run one after the other. Other jobs run one after the other per issue. See [HTTP endpoints](../reference/http-endpoints.md).

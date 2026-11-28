@@ -38,7 +38,7 @@ Set these permissions. Leave everything else at *No access*.
 Do not grant organisation or account permissions.
 
 !!! note "Leave Workflows off"
-    IMGAgent never changes files under `.github/workflows/`. Without the Workflows permission GitHub would refuse such a push anyway, and `update` leaves those files out of its pull requests. For the same reason, `make docs` cannot add a GitHub Pages workflow. Add that workflow by hand.
+    IMGAgent never changes files under `.github/workflows/`. Without the Workflows permission GitHub would refuse such a push anyway, and `update` and `change` leave those files out of their pull requests. For the same reason, `make docs` cannot add a GitHub Pages workflow. Add that workflow by hand.
 
 ### Event subscriptions
 

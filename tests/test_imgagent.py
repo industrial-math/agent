@@ -42,6 +42,8 @@ def T(targets, context=(), **text):
     ("@IMGAgent update src require Python 3.13\nalso in CI", "update", T(["src"], task="require Python 3.13\nalso in CI")),
     ("@IMGAgent update docs WITH src,docs\nfix what is outdated", "update", T(["docs"], ["src"], task="fix what is outdated")),
     ("@IMGAgent update docs,tests with src", "update", T(["docs", "tests"], ["src"], task="")),
+    ("@IMGAgent change docs with src\nadd a page on deployment", "change", T(["docs"], ["src"], task="add a page on deployment")),
+    ("@IMGAgent Change examples drop the old ones", "change", T(["examples"], task="drop the old ones")),
     ("@IMGAgent review docs with src", "review", T(["docs"], ["src"], focus="")),
     ("@IMGAgent review docs,README.md check the install steps", "review", T(["docs", "README.md"], focus="check the install steps")),
     ("@IMGAgent help", "help", {"problem": ""}),
@@ -65,6 +67,10 @@ def test_routes_comments(body, kind, args):
     ("@IMGAgent ask docs,src/* what?", "`src/*` is not a path"),
     ("@IMGAgent make src", "only knows `docs`"),
     ("@IMGAgent make docs,src", "only knows `docs`"),
+    ("@IMGAgent make src", "use `change src`"),
+    ("@IMGAgent change", "`change` needs a folder"),
+    ("@IMGAgent change ../x add", "not a path"),
+    ("@IMGAgent docs change x", "`@IMGAgent change docs ...`"),
     ("@IMGAgent docs ask how?", "action then target: `@IMGAgent ask docs ...`"),
     ("@IMGAgent docs make", "`@IMGAgent make docs ...`"),
     ("@IMGAgent review", "`review` needs a folder"),
@@ -125,6 +131,7 @@ def test_routes_issues():
 def test_job_keys():
     assert commands.Job("make").key("o/r", 7) == "o/r#write"
     assert commands.Job("update").key("o/r", 8) == "o/r#write"
+    assert commands.Job("change").key("o/r", 8) == "o/r#write"
     assert commands.Job("review").key("o/r", 8) == "o/r#write"
     assert commands.Job("ask").key("o/r", 7) == "o/r#7"
     assert commands.Job("signoff").key("o/r", 7) == "o/r#7"
@@ -298,6 +305,47 @@ def test_update_only_commits_edits_in_scope(monkeypatch, tmp_path):
     assert pr["title"] == "src, tests: bump" and "Task: bump" in pr["body"] and "- bumped" in pr["body"]
 
 
+def test_change_commits_added_and_deleted_files_only_in_the_targets(monkeypatch, tmp_path):
+    origin = make_origin(tmp_path, {"docs/a.md": "# A\n", "docs/old.md": "# Old\n", "src/x.py": "x = 1\n",
+                                    "zensical.toml": 'nav = ["a.md", "old.md"]\n', "top.md": "top\n",
+                                    ".github/workflows/ci.yml": "ci\n"})
+    fake_script(tmp_path, monkeypatch, "repo/update.py",
+                "assert os.environ['MODE'] == 'change' and os.environ['TARGETS'] == 'docs'\n"
+                "assert os.environ['CONTEXT'] == 'src' and os.environ['TASK'] == 'replace old with new'\n"
+                "(root / 'docs' / 'a.md').write_text('# A, see new\\n')\n"
+                "(root / 'docs' / 'old.md').unlink()\n"
+                "(root / 'docs' / 'guide').mkdir()\n"
+                "(root / 'docs' / 'guide' / 'new.md').write_text('# New\\n')\n"
+                "(root / 'zensical.toml').write_text('nav = [\"a.md\", \"guide/new.md\"]\\n')\n"
+                "(root / 'top.md').unlink()\n"                       # top-level files are only edited
+                "(root / 'extra.md').write_text('no\\n')\n"
+                "(root / 'src' / 'x.py').unlink()\n"                  # context: never
+                "(root / 'src' / 'y.py').write_text('no\\n')\n"
+                "(root / '.github' / 'workflows' / 'new.yml').write_text('no\\n')\n"
+                "pathlib.Path(os.environ['SUMMARY_FILE']).write_text('- replaced\\n')\n")
+    payload = comment("@IMGAgent change docs with src replace old with new")
+    payload["comment"]["html_url"] = "https://github.com/o/r/issues/7#c1"
+    ctx, calls = fake_context(monkeypatch, tmp_path, payload, origin)
+    jobs.do_change(ctx, commands.Job("change", T(["docs"], ["src"], task="replace old with new")))
+
+    branch, changed = branch_files(origin, "imgagent/change-docs-")
+    assert sorted(c for c in changed if c) == ["A\tdocs/guide/new.md", "D\tdocs/old.md", "M\tdocs/a.md",
+                                               "M\tzensical.toml"]
+    pr = next(b for m, p, b in calls if p.endswith("/pulls"))
+    assert pr["title"] == "docs: replace old with new" and "- replaced" in pr["body"]
+    assert "add or delete files in `docs`" in pr["body"]
+    assert "`change docs with src` is ready" in calls[-1][2]["body"]
+
+
+def test_change_asks_for_a_task(monkeypatch, tmp_path):
+    origin = make_origin(tmp_path, {"docs/a.md": "# A\n"})
+    ctx, calls = fake_context(monkeypatch, tmp_path, comment("@IMGAgent change docs"), origin)
+    jobs.do_change(ctx, commands.Job("change", T(["docs"], task="")))
+    assert "write what to do after `@IMGAgent change docs`" in calls[-1][2]["body"]
+    jobs.do_change(ctx, commands.Job("change", T(["nope"], task="x")))
+    assert "there is no `nope`" in calls[-1][2]["body"]
+
+
 def test_update_and_ask_check_the_target(monkeypatch, tmp_path):
     origin = make_origin(tmp_path, {"src/a.py": "V = 1\n"})
     ctx, calls = fake_context(monkeypatch, tmp_path, comment("@IMGAgent update lib x"), origin)
@@ -320,6 +368,7 @@ def test_find_target_and_scope(tmp_path):
     assert jobs.in_scope("tests/t.py", ["src", "tests"])
     assert not jobs.in_scope("srcx/a.py", ["src"]) and not jobs.in_scope("lib/a.py", ["src"])
     assert not jobs.in_scope(".github/workflows/ci.yml", [".github"])
+    assert not jobs.in_scope("pyproject.toml", ["src"], top_level=False) and jobs.in_scope("src/a.py", ["src"], False)
 
 
 def test_describe_says_why_nothing_happened():

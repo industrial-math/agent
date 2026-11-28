@@ -70,7 +70,7 @@ The server computes the HMAC-SHA256 of the raw request body with `IMGAGENT_WEBHO
 | `202` | `ignored: <event> has no repository or installation` | The payload has no `installation` or no repository owner |
 | `202` | `ignored: owner <owner> is not in IMGAGENT_ALLOWED_OWNERS` | The repository's owner is not allowed |
 | `202` | `ignored: <reason>` | The event contains no command IMGAgent acts on |
-| `202` | `queued <kind>` | A job was started: `ask`, `update`, `make`, `signoff`, `signoff-form` or `help` |
+| `202` | `queued <kind>` | A job was started: `ask`, `update`, `change`, `make`, `signoff`, `signoff-form` or `help` |
 | `400` | `bad length` | Empty body or body over 25 MB |
 | `400` | `bad json` | The body is not valid JSON |
 | `401` | `bad signature` | Signature missing or wrong |
@@ -91,7 +91,7 @@ When an event starts no job, the text after `ignored:` says why:
 - `... @IMGAgent found, but neither title nor body changed, or there is no command in them, in '...'`
 - `... @IMGAgent found, but the edit didn't turn a comment without a command into one in '...'`
 - `... @IMGAgent found, but <event>.<action> events are not read`
-- `... @IMGAgent found but no command: write `@IMGAgent <ask|update|make|help> ...` (not in code or a quote); signoff only in open issues; in '...'`
+- `... @IMGAgent found but no command: write `@IMGAgent <ask|update|change|make|setup|help> ...` (not in code or a quote); signoff only in open issues; in '...'`
 
 The handle in these messages is `IMGAGENT_HANDLE` (default `IMGAgent`). For the command rules themselves, see [Commands](../usage/index.md). [Troubleshooting](../operations/troubleshooting.md) explains how to use these reasons.
 
@@ -107,7 +107,7 @@ Each job also has a key, and jobs with the same key run one after the other:
 
 | Job | Key | Effect |
 |---|---|---|
-| `make`, `update` | `<owner>/<repo>#write` | Jobs that open pull requests in the same repository never overlap |
+| `make`, `update`, `change` | `<owner>/<repo>#write` | Jobs that open pull requests in the same repository never overlap |
 | all others | `<owner>/<repo>#<issue number>` | Jobs on the same issue or pull request run in order |
 
 Jobs with different keys can run in parallel, up to the number of workers. A job that waits for another job with the same key already occupies a worker thread while it waits.

@@ -1,6 +1,6 @@
 # Repository settings file
 
-A repository can hold an optional `.github/imgagent.toml` that tells Claude more about the project than the GitHub repository description does. IMGAgent reads its `[docs]` table and passes the values to the `ask`, `update` and `make docs` scripts.
+A repository can hold an optional `.github/imgagent.toml` that tells Claude more about the project than the GitHub repository description does. IMGAgent reads its `[docs]` table and passes the values to the `ask`, `update`, `change` and `make docs` scripts.
 
 ## Where it goes
 
@@ -50,6 +50,7 @@ Besides these, IMGAgent always sets `DOCS_REPO` to the repository's `owner/name`
 |---|---|---|---|---|
 | `ask` | yes | yes | no | yes |
 | `update` | yes | yes | no | no |
+| `change` | yes | yes | no | no |
 | `make docs` | yes | yes | yes | yes |
 
 With `ask`, the URL matters only when the question is about `docs` alone (`@IMGAgent ask docs`): Claude then names the pages it used as links of the form `<url>/<path>/`, where `<path>` is the page's path under `docs/` without `.md` (and without `/index` for index pages). With an empty URL, or with any other folders, answers cite file paths in the repository instead.

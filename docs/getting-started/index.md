@@ -35,7 +35,7 @@ graph LR
 
     The log should say `signed in as the GitHub App imgagent`.
 5. **[Expose it to GitHub](expose.md).** Put a reverse proxy (Caddy, Nginx Proxy Manager, Traefik) or a Cloudflare Tunnel in front of `127.0.0.1:8080`. To test it, redeliver the App's `ping` and expect `200 pong`. Then write `@IMGAgent help` in an issue.
-6. **[Per-repository setup](per-repository.md).** `ask` and `update` need nothing in the repository. `make docs` writes `docs/` and `zensical.toml`. `signoff` needs a `SIGNOFF.toml`. An optional `.github/imgagent.toml` gives Claude more context. If a repository used the older GitHub Actions bots, delete their workflow files so that two bots don't answer the same command.
+6. **[Per-repository setup](per-repository.md).** `ask`, `update` and `change` need nothing in the repository. `make docs` writes `docs/` and `zensical.toml`. `signoff` needs a `SIGNOFF.toml`. An optional `.github/imgagent.toml` gives Claude more context. If a repository used the older GitHub Actions bots, delete their workflow files so that two bots don't answer the same command.
 
 ## The settings you fill in
 

@@ -10,7 +10,7 @@
 - `update docs with src` and "fix what is outdated"
 - `update docs` and "fix the links between the pages"
 
-It cannot create, delete or rename a file. If a task needs a new file, `update` changes what it can and says in the pull request what is left. To rebuild the documentation from scratch, use [make docs](make-docs.md). To ask a question without changing anything, use [ask](ask.md).
+It cannot create, delete or rename a file. If a task needs a new file, `update` changes what it can and says in the pull request what is left; use [change](change.md) for tasks that add or delete files. To rebuild the documentation from scratch, use [make docs](make-docs.md). To ask a question without changing anything, use [ask](ask.md).
 
 ## Writing the command
 
@@ -57,7 +57,7 @@ graph TD
 4. It runs `scripts/repo/update.py` in the clone (see below), with a time limit of 45 minutes.
 5. It commits the allowed changes on a new branch and opens a pull request, then replies with a link to it.
 
-`update` and `make` jobs in the same repository run one after the other, never at the same time.
+`update`, `change` and `make` jobs in the same repository run one after the other, never at the same time.
 
 ### Which files Claude sees
 
@@ -132,6 +132,7 @@ The task is taken from the arguments, or from `TASK` if there are none. Without 
 | `TARGETS` | comma-separated folders or files to work on, relative to `REPO_ROOT` | required |
 | `CONTEXT` | comma-separated folders or files to read but not change | none |
 | `TASK` | what to do, if not given as arguments | |
+| `MODE` | `update`, or `change` to also create and delete files under the targets (see [change](change.md)) | `update` |
 | `DOCS_PROJECT` | the project's name | the folder name of `REPO_ROOT` |
 | `DOCS_ABOUT` | one sentence on what the project is | none |
 | `WRITER_MODEL` | model id | `claude-opus-5-5` |

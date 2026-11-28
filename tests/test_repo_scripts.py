@@ -50,12 +50,15 @@ def test_apply_edits(repo):
 
 
 class FakeClaude:
-    def __init__(self, plan, edits):
-        self.plan, self.edits = plan, edits
+    def __init__(self, plan, edits, created=None):
+        self.plan, self.edits, self.created = plan, edits, created or {}
 
     def call_json(self, prompt, schema, max_tokens=16000):
         if "properties" in schema and "changes" in schema["properties"]:
             return self.plan
+        if "content" in schema["properties"]:
+            path = prompt.split("Write the new file ", 1)[1].split(":", 1)[0]
+            return {"content": self.created[path]}
         path = prompt.split("Change the file ", 1)[1].split(" ", 1)[0]
         return {"edits": self.edits.get(path, [])}
 
@@ -87,6 +90,42 @@ def test_update_only_edits_files_it_may(repo, monkeypatch):
     assert "**skipped** `.github/workflows/ci.yml`: it may not be changed" in summary
     assert "**skipped** `docs/i.md`: it may not be changed" in summary and (repo / "docs/i.md").read_text() == "# Hi\n"
     assert "1 edit(s) could not be applied" in summary and summary.endswith("CI needs a change too.")
+
+
+def test_change_may_add_and_delete_files_in_the_targets(repo, monkeypatch):
+    monkeypatch.setenv("TARGETS", "src")
+    monkeypatch.setenv("CONTEXT", "docs")
+    monkeypatch.setenv("MODE", "change")
+    update = importlib.import_module("update")
+    assert update.MODE == "change"
+    assert "You may also create new files and delete files, but only inside `src`" in update.role(["src"], [], "change")
+    assert "Never create new files" in update.role(["src"], [])
+    files = update.select(repo, update.TARGETS + update.CONTEXT, top_level=True)
+    editable, _ = update.split(files, update.TARGETS)
+    plan = {"changes": [
+        {"action": "create", "path": "src/pkg/new.py", "reason": "a new module"},
+        {"action": "create", "path": "./src/a.py", "reason": "exists: becomes an edit"},
+        {"action": "delete", "path": "src/sub/b.py", "reason": "unused"},
+        {"action": "edit", "path": "src/sub/b.py", "reason": "edited, then deleted"},
+        {"action": "create", "path": "new.toml", "reason": "top level: no"},
+        {"action": "create", "path": "srcx/d.py", "reason": "outside: no"},
+        {"action": "create", "path": "src/../x.py", "reason": "escape: no"},
+        {"action": "create", "path": "src/a.py/x.py", "reason": "under a file: no"},
+        {"action": "create", "path": ".github/workflows/new.yml", "reason": "no"},
+        {"action": "delete", "path": "pyproject.toml", "reason": "top level: no"},
+        {"action": "delete", "path": "docs/i.md", "reason": "context: no"}],
+        "note": ""}
+    edits = {"src/a.py": [{"find": "3.12", "replace": "3.13"}]}
+    summary = "\n".join(update.update(FakeClaude(plan, edits, {"src/pkg/new.py": "N = 1"}), files, editable,
+                                      "restructure", "change", ["src"]))
+    assert (repo / "src/pkg/new.py").read_text() == "N = 1\n" and "- added `src/pkg/new.py`" in summary
+    assert (repo / "src/a.py").read_text() == "PY = '3.13'\n"
+    assert not (repo / "src/sub/b.py").exists() and "- deleted `src/sub/b.py`: unused" in summary
+    assert (repo / "pyproject.toml").exists() and (repo / "docs/i.md").exists()
+    for rel in ("new.toml", "srcx/d.py", "x.py", ".github/workflows/new.yml"):
+        assert not (repo / rel).exists()
+    assert summary.count("**skipped** new") == 5 and summary.count("**skipped** deleting") == 2
+    assert "new files may only go inside src" in summary
 
 
 def test_ask_cites_docs_pages_only_for_docs(repo, monkeypatch):

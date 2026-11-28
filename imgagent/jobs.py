@@ -158,7 +158,8 @@ def help_text(handle: str) -> str:
             f"| Command | What happens |\n|---|---|\n"
             f"| `@{handle} ask docs,src` and a question | answers from the files in those folders |\n"
             f"| `@{handle} update docs with src` and a task | edits existing files in `docs` and at the top level (no new files), reading `src`, as a pull request |\n"
-            f"| `@{handle} make docs [with src]` and a hint | rebuilds `docs/` from the code (or only from `src`), as a pull request |\n"
+            f"| `@{handle} change docs with src` and a task | like `update`, but may also add and delete files in `docs`, as a pull request |\n"
+            f"| `@{handle} make docs [with src]` and a hint | rebuilds all of `docs/` and its nav from the code (or only from `src`), as a pull request |\n"
             f"| `@{handle} review docs [with src]` and an optional focus | a quick AI review of `docs`, checked against `src`; recorded as an aisignoff A1 attestation in a pull request |\n"
             f"| `@{handle} setup reuse`, `aisignoff`, `citation` or `docs` | a template for `REUSE.toml` (and `LICENSES/`), `SIGNOFF.toml`, `CITATION.cff` or `zensical.toml` with defaults filled in; ticking its **Done** opens the pull request (no AI) |\n"
             f"| `@{handle} signoff` and your words | records how files were made and reviewed: a `SIGNOFF.toml` pull request |\n"
@@ -186,11 +187,12 @@ def find_target(clone: Path, target: str) -> Path | None:
     return path
 
 
-def in_scope(rel: str, targets: list[str]) -> bool:
-    """May `update <targets>` change this file: under a target or at the top level, never a workflow."""
+def in_scope(rel: str, targets: list[str], top_level: bool = True) -> bool:
+    """May `update <targets>` change this file: under a target or (with top_level) at the top level, never a
+    workflow. `change` adds and deletes files only under a target: top_level=False."""
     if rel.startswith(".github/workflows/"):
         return False
-    return "/" not in rel or any(rel == t or rel.startswith(t + "/") for t in targets)
+    return (top_level and "/" not in rel) or any(rel == t or rel.startswith(t + "/") for t in targets)
 
 
 def spec(job: Job) -> str:
@@ -232,7 +234,7 @@ def do_ask(ctx: Context, job: Job) -> None:
                 + FOOTER.format(what=f"answered with {ctx.cfg.ask_model} from {', '.join(f'`{p}`' for p in paths)} in this repository"))
 
 
-# ------------------------------------------------------------------------------ make and update
+# ----------------------------------------------------------------------- make, update and change
 
 def _family(model: str) -> str:
     for name in ("opus", "sonnet", "fable"):
@@ -368,14 +370,23 @@ def do_make(ctx: Context, job: Job) -> None:
 
 
 def do_update(ctx: Context, job: Job) -> None:
+    _carry_out(ctx, job, "update")
+
+
+def do_change(ctx: Context, job: Job) -> None:
+    _carry_out(ctx, job, "change")
+
+
+def _carry_out(ctx: Context, job: Job, kind: str) -> None:
+    """`update` (edit existing files) or `change` (also add and delete files under the targets) with a task."""
     targets, context = job.args["targets"], job.args.get("context", [])
     task = job.args.get("task", "").strip()
-    command_text = f"@{ctx.cfg.handle} update {spec(job)}"
+    command_text = f"@{ctx.cfg.handle} {kind} {spec(job)}"
     if not ctx.can_write(ctx.actor):
         return ctx.refuse(command_text)
     if not task:
-        ctx.say(f"@{ctx.actor} write what to do after `{command_text}`, e.g. "
-                f"`{command_text} require Python 3.13`.")
+        example = "require Python 3.13" if kind == "update" else "add a page on deployment"
+        ctx.say(f"@{ctx.actor} write what to do after `{command_text}`, e.g. `{command_text} {example}`.")
         return
     ctx.react()
     slug, bot_id = ctx.app.identity(ctx.token())
@@ -384,28 +395,39 @@ def do_update(ctx: Context, job: Job) -> None:
         clone = tmp / "repo"
         github.clone(ctx.repo, ctx.token(), clone, ref=ctx.default_branch)
         if gone := missing(clone, targets + context):
-            return no_such(ctx, gone, "update <folders> [with <folders>]` and the task, e.g. `update docs with src")
+            return no_such(ctx, gone, f"{kind} <folders> [with <folders>]` and the task, e.g. `{kind} docs with src")
         summary = _run_writer(ctx, clone, tmp, SCRIPTS / "repo" / "update.py", [],
-                              {"TARGETS": ",".join(targets), "CONTEXT": ",".join(context), "TASK": task})
+                              {"TARGETS": ",".join(targets), "CONTEXT": ",".join(context), "TASK": task,
+                               "MODE": kind})
         git = lambda *a: subprocess.run(["git", "-C", str(clone), *a], check=True, capture_output=True,
                                         text=True).stdout
-        # Only edits of tracked files in scope get into the pull request: never new, deleted or other files.
-        changed = git("diff", "--name-only", "-z", "--diff-filter=M").split("\0")
-        paths = [p for p in changed if p and in_scope(p, targets)]
-        if stray := [p for p in git("diff", "--name-only", "-z").split("\0") if p and p not in paths]:
-            log.warning("update %s: leaving out changes outside its scope: %s", spec(job), stray)
+        names = lambda out: [p for p in out.split("\0") if p]
+        # Edits of tracked files in scope get into the pull request; with `change` also new and deleted files
+        # under the targets (never at the top level, never workflows). Nothing else.
+        paths = [p for p in names(git("diff", "--name-only", "-z", "--diff-filter=M")) if in_scope(p, targets)]
+        if kind == "change":
+            paths += [p for p in names(git("diff", "--name-only", "-z", "--diff-filter=D"))
+                      + names(git("ls-files", "--others", "--exclude-standard", "-z"))
+                      if in_scope(p, targets, top_level=False)]
+        stray = [p for p in names(git("diff", "--name-only", "-z"))
+                 + names(git("ls-files", "--others", "--exclude-standard", "-z")) if p not in paths]
+        if stray:
+            log.warning("%s %s: leaving out changes outside its scope: %s", kind, spec(job), stray)
         if not paths:
-            ctx.say(f"@{ctx.actor} `update {spec(job)}`: {_first_line(summary, 'nothing needed to change.')}")
+            ctx.say(f"@{ctx.actor} `{kind} {spec(job)}`: {_first_line(summary, 'nothing needed to change.')}")
             return
         short = " ".join(task.split())
         short = short if len(short) <= 60 else short[:57].rstrip() + "..."
         name = re.sub(r"[^a-z0-9]+", "-", "-".join(targets).lower()).strip("-")[:40] or "repo"
-        _open_pr(ctx, clone, paths, slug=slug, bot_id=bot_id, branch=f"{slug}/update-{name}-{secrets.token_hex(4)}",
+        where = ", ".join(f"`{t}`" for t in targets)
+        could = (f"Claude could only edit existing files in {where} and at the top level of the repository."
+                 if kind == "update" else
+                 f"Claude could edit files in {where} and at the top level of the repository, and add or delete "
+                 f"files in {where}.")
+        _open_pr(ctx, clone, paths, slug=slug, bot_id=bot_id, branch=f"{slug}/{kind}-{name}-{secrets.token_hex(4)}",
                  title=f"{', '.join(targets)}: {short}", command_text=command_text,
                  summary=f"Task: {task}\n\n{summary}",
-                 review=f"Claude could only edit existing files in {', '.join(f'`{t}`' for t in targets)} and at the top level of the "
-                        "repository. Review every change before merging: it can still be wrong.")
-
+                 review=f"{could} Review every change before merging: it can still be wrong.")
 
 
 # ----------------------------------------------------------------------------------------- review
@@ -764,7 +786,7 @@ def do_signoff(ctx: Context, job: Job) -> None:
                                "SIGNOFF_ASSISTANT_COMMAND": command})
 
 
-HANDLERS = {"help": do_help, "ask": do_ask, "update": do_update, "make": do_make, "review": do_review, "setup": do_setup, "setup-done": do_setup_done,
+HANDLERS = {"help": do_help, "ask": do_ask, "update": do_update, "change": do_change, "make": do_make, "review": do_review, "setup": do_setup, "setup-done": do_setup_done,
             "signoff": do_signoff, "signoff-form": do_signoff_form}
 
 
