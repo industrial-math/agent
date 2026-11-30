@@ -4,7 +4,7 @@
 [project]
 site_name = "agent"
 site_description = "agent"
-site_url = "https://industrial-math.github.io/agent/"
+site_url = "https://www.industrial-mathematics.org/agent/"
 repo_url = "https://github.com/industrial-math/agent"
 repo_name = "industrial-math/agent"
 nav = [
