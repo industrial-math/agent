@@ -163,7 +163,7 @@ def test_pr_body_ticks_the_model():
 def running(monkeypatch):
     ran = []
     monkeypatch.setattr(jobs, "run", lambda ctx, job: ran.append((ctx.repo, job.kind)))
-    d = server.Dispatcher(None, jobs.Config(), {"industrial-mathematics-group"}, 1, True)
+    d = server.Dispatcher(None, jobs.Config(), {"industrial-math"}, 1, True)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(b"s3cret", d))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     yield httpd.server_address[1], ran, d
@@ -182,7 +182,7 @@ def post(port, payload, event="issue_comment", secret=b"s3cret", delivery="d1"):
         return e.code, e.read().decode().strip()
 
 
-def full(payload, owner="industrial-mathematics-group"):
+def full(payload, owner="industrial-math"):
     return {**payload, "installation": {"id": 1},
             "repository": {"full_name": f"{owner}/agent-sandbox", "name": "agent-sandbox",
                            "owner": {"login": owner}, "default_branch": "main"}}
@@ -198,7 +198,7 @@ def test_server_end_to_end(running):
         "ignored: owner stranger is not in IMGAGENT_ALLOWED_OWNERS"
     assert post(port, full(comment("hello")), delivery="c") == (202, "ignored: issue_comment.created by pascal: no @IMGAgent in 'hello'")
     d.pool.shutdown(wait=True)
-    assert ran == [("industrial-mathematics-group/agent-sandbox", "make")]
+    assert ran == [("industrial-math/agent-sandbox", "make")]
     with urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz") as r:
         assert r.read() == b"ok\n"
 
@@ -479,7 +479,7 @@ def test_unanswered_only_checks_for_a_bot_comment(monkeypatch, tmp_path, comment
     monkeypatch.setattr(ctx, "api", api)
     monkeypatch.setitem(jobs.HANDLERS, "ask", lambda ctx, job: ran.append(job))
     jobs.run(ctx, commands.Job("ask", {**T(["src"], question="x"), "unanswered_only": True}))
-    assert bool(ran) == runs and seen == ["/repos/industrial-mathematics-group/agent-sandbox/issues/3/comments?per_page=100"]
+    assert bool(ran) == runs and seen == ["/repos/industrial-math/agent-sandbox/issues/3/comments?per_page=100"]
     ran.clear()
     jobs.run(ctx, commands.Job("ask", T(["src"], question="x")))   # a new comment always runs
     assert ran

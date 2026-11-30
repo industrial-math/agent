@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   docs:
-    uses: industrial-mathematics-group/.github/.github/workflows/zensical-docs.yml@main
+    uses: industrial-math/.github/.github/workflows/zensical-docs.yml@main
     # with:
     #   zensical-version: "0.1.1"   # another release of Zensical than the organisation's default
     #   deploy: false               # only build, e.g. while the site isn't ready to publish

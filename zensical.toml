@@ -4,9 +4,9 @@
 [project]
 site_name = "agent"
 site_description = "agent"
-site_url = "https://industrial-mathematics-group.github.io/agent/"
-repo_url = "https://github.com/industrial-mathematics-group/agent"
-repo_name = "industrial-mathematics-group/agent"
+site_url = "https://industrial-math.github.io/agent/"
+repo_url = "https://github.com/industrial-math/agent"
+repo_name = "industrial-math/agent"
 nav = [
   { "IMGAgent" = "index.md" },
   { "Getting started" = [

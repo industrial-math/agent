@@ -7,7 +7,7 @@ Setting up IMGAgent takes six steps: reserve the name, register the GitHub App, 
 - **A server with Docker.** IMGAgent runs as one container, built locally from this repository. The README uses a VPS with Dockge, but `docker compose` on its own works too.
 - **A domain with HTTPS.** GitHub sends its webhooks to `https://<your-domain>/webhook`. The container listens on `127.0.0.1:8080`, so you need a reverse proxy or a tunnel in front of it.
 - **A Claude Console API key** (`ANTHROPIC_API_KEY`). Put it in a workspace with a spend limit if you can.
-- **A GitHub account that can create an organisation and install Apps** on the account whose repositories IMGAgent should serve, for example `industrial-mathematics-group`.
+- **A GitHub account that can create an organisation and install Apps** on the account whose repositories IMGAgent should serve, for example `industrial-math`.
 
 ## The steps
 
@@ -45,7 +45,7 @@ Step 4 needs these values in `.env`:
 |---|---|
 | `IMGAGENT_APP_ID` | the App's settings page (step 2) |
 | `IMGAGENT_WEBHOOK_SECRET` | the secret you entered when registering the App (step 2) |
-| `IMGAGENT_ALLOWED_OWNERS` | the accounts IMGAgent should answer, e.g. `industrial-mathematics-group` |
+| `IMGAGENT_ALLOWED_OWNERS` | the accounts IMGAgent should answer, e.g. `industrial-math` |
 | `ANTHROPIC_API_KEY` | your Claude Console key |
 
 The private key goes next to `compose.yaml` as the file `imgagent.pem`. The other settings are optional. All of them are listed in [Environment variables](../reference/index.md).

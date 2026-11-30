@@ -37,8 +37,8 @@ After a successful start, the server asks GitHub about the App and logs the answ
 ```
 signed in as the GitHub App imgagent; answering @IMGAgent
 app events: issue_comment, issues; permissions: contents=write, issues=write, metadata=read, pull_requests=write
-installed on: industrial-mathematics-group
-listening on :8080 (allowed owners: industrial-mathematics-group)
+installed on: industrial-math
+listening on :8080 (allowed owners: industrial-math)
 ```
 
 The server keeps running even if this check fails or warns. Each of the following warnings means some or all commands will go unanswered.

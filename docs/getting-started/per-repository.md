@@ -41,7 +41,7 @@ To give Claude more context than the repository description, add `.github/imgage
 [docs]
 about = "an open source project for running coding agents in sandboxed containers"
 audience = "people who deploy and run agent-sandbox on their own Linux machines"
-url = "https://industrial-mathematics-group.github.io/agent-sandbox/"   # "none": answers cite paths instead
+url = "https://industrial-math.github.io/agent-sandbox/"   # "none": answers cite paths instead
 ```
 
 Every key is optional. If a key is missing:
