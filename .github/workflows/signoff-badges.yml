@@ -11,4 +11,4 @@ permissions:
 
 jobs:
   signoff-badges:
-    uses: industrial-mathematics-group/.github/.github/workflows/signoff-badges.yml@main
+    uses: industrial-math/.github/.github/workflows/signoff-badges.yml@main

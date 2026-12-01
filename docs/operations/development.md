@@ -23,7 +23,7 @@ The scripts are the same code the GitHub Actions versions of these bots ran:
 
 - `scripts/docs/` comes from agent-sandbox's docs bot.
 - `scripts/repo/` holds `ask`, `update` (also used by `change`) and `review`.
-- `scripts/signoff/` is extracted from the Signoff-Assistant and Signoff-Request workflows of `industrial-mathematics-group/.github`.
+- `scripts/signoff/` is extracted from the Signoff-Assistant and Signoff-Request workflows of `industrial-math/.github`.
 
 `imgagent/jobs.py` starts each script with only the environment variables it needs, plus `PATH`, `HOME`, `LANG` and `SSL_CERT_FILE` when they are set. It logs the script's output line by line. For the signoff scripts it recreates what a GitHub Actions run would provide: `GITHUB_EVENT_PATH`, `GITHUB_REPOSITORY`, `GITHUB_TOKEN`, `GITHUB_API_URL`, `GITHUB_SERVER_URL` and a `GITHUB_OUTPUT` file.
 
@@ -90,7 +90,7 @@ Without `SUMMARY_FILE` (for `update.py` and `write_docs.py`) or `ANSWER_FILE` (f
 
 ## Keep the signoff scripts in sync
 
-`scripts/signoff/assistant.py` and `scripts/signoff/request.py` are copied unchanged from the Python steps of two workflows in `industrial-mathematics-group/.github`. When those bots change there, update the copies:
+`scripts/signoff/assistant.py` and `scripts/signoff/request.py` are copied unchanged from the Python steps of two workflows in `industrial-math/.github`. When those bots change there, update the copies:
 
 1. Copy the Python step of `.github/workflows/signoff-assistant.yml` into `scripts/signoff/assistant.py`.
 2. Copy the Python step of `.github/workflows/signoff-request.yml` into `scripts/signoff/request.py`.

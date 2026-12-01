@@ -34,7 +34,7 @@ Fill in these four in `.env`:
 |---|---|
 | `IMGAGENT_APP_ID` | the App ID shown at the top of the App's settings page |
 | `IMGAGENT_WEBHOOK_SECRET` | the webhook secret you entered in the App's settings |
-| `IMGAGENT_ALLOWED_OWNERS` | the accounts whose installations are answered, comma-separated, e.g. `industrial-mathematics-group` |
+| `IMGAGENT_ALLOWED_OWNERS` | the accounts whose installations are answered, comma-separated, e.g. `industrial-math` |
 | `ANTHROPIC_API_KEY` | a Claude Console API key, ideally in a workspace with a spend limit |
 
 If any of them is missing, or the private key can't be found, the server exits at startup and lists what is missing, for example:

@@ -11,7 +11,7 @@ Open *github.com/organizations/IMGAgent/settings/apps → New GitHub App* and fi
 | Setting | Value |
 |---|---|
 | GitHub App name | `IMGAgent` |
-| Homepage URL | `https://github.com/industrial-mathematics-group` (or the IMGAgent repository) |
+| Homepage URL | `https://github.com/industrial-math` (or the IMGAgent repository) |
 | Callback URL, Setup URL, Device flow | leave empty / off |
 | **Webhook → Active** | **on** |
 | Webhook URL | `https://<your-domain>/webhook` (see [Expose it to GitHub](expose.md)) |
@@ -51,7 +51,7 @@ Comments on pull requests arrive as issue comments, so no pull request events ar
 
 ### Where the App can be installed
 
-Choose **Any account**. The App is owned by `IMGAgent` but installed on `industrial-mathematics-group`, which is a different account, so *Only on this account* would not work.
+Choose **Any account**. The App is owned by `IMGAgent` but installed on `industrial-math`, which is a different account, so *Only on this account* would not work.
 
 Anyone could install the App, but the server only answers installations on the accounts listed in `IMGAGENT_ALLOWED_OWNERS`. Events from other accounts are ignored, and the response notes that the owner is not in `IMGAGENT_ALLOWED_OWNERS`. Only you hold the private key.
 
@@ -65,7 +65,7 @@ After *Create GitHub App*:
 
 ## Install the App
 
-On the App's page, click *Install App*, select `industrial-mathematics-group`, and then choose *Only select repositories* (or all repositories). The bot works in exactly the repositories you choose. You can add more later under the organisation's *Settings → GitHub Apps*.
+On the App's page, click *Install App*, select `industrial-math`, and then choose *Only select repositories* (or all repositories). The bot works in exactly the repositories you choose. You can add more later under the organisation's *Settings → GitHub Apps*.
 
 ## What the server checks at startup
 

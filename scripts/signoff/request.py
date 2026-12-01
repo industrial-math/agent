@@ -1,4 +1,4 @@
-# Extracted unchanged from .github/workflows/signoff-request.yml of industrial-mathematics-group/.github
+# Extracted unchanged from .github/workflows/signoff-request.yml of industrial-math/.github
 # (the Python step). IMGAgent runs it in a clone of the repository with the environment
 # GitHub Actions would give it: GITHUB_EVENT_PATH, GITHUB_REPOSITORY, GITHUB_TOKEN, ... (imgagent/jobs.py).
 import base64, json, os, re, subprocess, sys, urllib.error, urllib.parse, urllib.request
