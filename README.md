@@ -71,7 +71,7 @@ comment "@IMGAgent make docs" ──► GitHub App webhook (HTTPS, signed) ─�
 
 The Claude work is done by the scripts in `scripts/`, the same code the GitHub Actions versions of these bots
 ran (`scripts/docs/` from agent-sandbox's docs bot, `scripts/repo/` for `ask` and `update`, `scripts/signoff/` extracted from the Signoff-Assistant and
-Signoff-Request workflows of `industrial-mathematics-group/.github`). The server (`imgagent/`) only receives
+Signoff-Request workflows of `industrial-math/.github`). The server (`imgagent/`) only receives
 events, gets tokens, clones and talks to GitHub.
 
 ## 1. Reserve the name
@@ -87,7 +87,7 @@ take an existing account's name when that account owns the App, so the App is re
 | Setting | Value |
 |---|---|
 | GitHub App name | `IMGAgent` |
-| Homepage URL | `https://github.com/industrial-mathematics-group` (or this repository) |
+| Homepage URL | `https://github.com/industrial-math` (or this repository) |
 | Callback URL, Setup URL, Device flow | leave empty / off |
 | **Webhook → Active** | **on** |
 | Webhook URL | `https://<your-domain>/webhook` (section 5) |
@@ -108,7 +108,7 @@ No organisation or account permissions. Leave **Workflows** off: IMGAgent never 
 **Subscribe to events:** **Issues** and **Issue comment**. (Comments on pull requests arrive as issue comments.)
 
 **Where can this GitHub App be installed?** **Any account**: it is owned by `IMGAgent` and installed on
-`industrial-mathematics-group`. Anyone could install it, but the server only answers the accounts in
+`industrial-math`. Anyone could install it, but the server only answers the accounts in
 `IMGAGENT_ALLOWED_OWNERS`, and only you hold the private key.
 
 After *Create GitHub App*: note the **App ID** at the top, then *Private keys → Generate a private key* and keep
@@ -116,7 +116,7 @@ the downloaded `.pem` file. Optionally upload a logo (the org's `logos/` folder 
 
 ## 3. Install it
 
-On the App's page, *Install App* → `industrial-mathematics-group` → *Only select repositories* (or all). The bot
+On the App's page, *Install App* → `industrial-math` → *Only select repositories* (or all). The bot
 works in exactly these repositories; add more later under the organisation's *Settings → GitHub Apps*.
 
 ## 4. Run it with Dockge
@@ -132,7 +132,7 @@ cp ~/Downloads/imgagent.*.private-key.pem imgagent.pem
 chmod 644 imgagent.pem          # the container runs as uid 10001 and must be able to read it
 ```
 
-In `.env`: `IMGAGENT_APP_ID`, `IMGAGENT_WEBHOOK_SECRET`, `IMGAGENT_ALLOWED_OWNERS=industrial-mathematics-group`
+In `.env`: `IMGAGENT_APP_ID`, `IMGAGENT_WEBHOOK_SECRET`, `IMGAGENT_ALLOWED_OWNERS=industrial-math`
 and `ANTHROPIC_API_KEY` (a Claude Console key, ideally in a workspace with a spend limit). The other settings are
 optional and explained in `.env.example`.
 
@@ -176,7 +176,7 @@ caller while `IMGAGENT_SIGNOFF_FORM=true`), so two bots don't answer the same th
 [docs]
 about = "an open source project for running coding agents in sandboxed containers"
 audience = "people who deploy and run agent-sandbox on their own Linux machines"
-url = "https://industrial-mathematics-group.github.io/agent-sandbox/"   # "none": answers cite paths instead
+url = "https://www.industrial-mathematics.org/agent-sandbox/"   # "none": answers cite paths instead
 ```
 
 ## Settings

@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   file-signoff:
-    uses: industrial-mathematics-group/.github/.github/workflows/file-signoff.yml@main
+    uses: industrial-math/.github/.github/workflows/file-signoff.yml@main
     # with:
     #   weight: lines                 # weight the badges by lines instead of files
     #   aisignoff-version: "1.0.0rc8" # another release of aisignoff than the organisation's default

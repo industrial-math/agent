@@ -16,7 +16,7 @@ The signoff assistant and the signoff issue form do not read this file.
 [docs]
 about = "an open source project for running coding agents in sandboxed containers"
 audience = "people who deploy and run agent-sandbox on their own Linux machines"
-url = "https://industrial-mathematics-group.github.io/agent-sandbox/"   # "none": answers cite paths instead
+url = "https://www.industrial-mathematics.org/agent-sandbox/"   # "none": answers cite paths instead
 ```
 
 ## Keys

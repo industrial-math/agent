@@ -35,7 +35,7 @@ For the optional settings, an empty value counts as unset and the default applie
 The App can be installed by any account, so this list keeps other accounts from spending your Claude credit. Each entry is trimmed and compared case-insensitively with the owner of the repository in the event:
 
 ```ini
-IMGAGENT_ALLOWED_OWNERS=industrial-mathematics-group
+IMGAGENT_ALLOWED_OWNERS=industrial-math
 ```
 
 The entry `*` allows every owner. Events from other owners get `202 ignored: owner <name> is not in IMGAGENT_ALLOWED_OWNERS` and a warning in the log. At startup, the server also warns about every listed owner the App isn't installed on.
@@ -123,7 +123,7 @@ These are set by the `Dockerfile` and `entrypoint.sh`. You normally leave them a
 ```ini
 IMGAGENT_APP_ID=123456
 IMGAGENT_WEBHOOK_SECRET=0f3c...e9
-IMGAGENT_ALLOWED_OWNERS=industrial-mathematics-group
+IMGAGENT_ALLOWED_OWNERS=industrial-math
 ANTHROPIC_API_KEY=sk-ant-...
 
 # optional
