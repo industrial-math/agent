@@ -90,12 +90,11 @@ Without `SUMMARY_FILE` (for `update.py` and `write_docs.py`) or `ANSWER_FILE` (f
 
 ## Keep the signoff scripts in sync
 
-`scripts/signoff/assistant.py` and `scripts/signoff/request.py` are copied unchanged from the Python steps of two workflows in `industrial-math/.github`. When those bots change there, update the copies:
+`scripts/signoff/assistant.py` and `scripts/signoff/request.py` are the maintained versions of the signoff bots. They came from the Python steps of aisignoff's example workflows (`signoff-assistant.yml`, `signoff-request.yml`), which aisignoff no longer ships since 0.28.3. When you raise `aisignoff` in `requirements.txt`:
 
-1. Copy the Python step of `.github/workflows/signoff-assistant.yml` into `scripts/signoff/assistant.py`.
-2. Copy the Python step of `.github/workflows/signoff-request.yml` into `scripts/signoff/request.py`.
+1. Read aisignoff's changelog for changes to what the form may record (levels, names, the gate's rules).
+2. Bring both scripts in step: the checks of the answers, and what they pass to `aisignoff`.
 3. Keep the header comment at the top of each file. It records where the code comes from and how IMGAgent runs it.
-4. In `requirements.txt`, bump `aisignoff` to the organisation's version.
 
 Both signoff scripts read the variable `SIGNOFF_DRY_RUN=1`. With it set, they print the GitHub API calls instead of making them, which is useful for testing outside Actions.
 

@@ -218,6 +218,6 @@ python -m pytest tests
 which files `ask`, `update` and `change` read and may change or add, and the branch, commit and pull request of
 `make`, `update` and `change`, with a local git repository instead of GitHub.
 
-When the bots change in `industrial-math/.github`, copy the Python step of
-`.github/workflows/signoff-assistant.yml` and `signoff-request.yml` into `scripts/signoff/assistant.py` and
-`request.py` (keep the header comment), and bump `aisignoff` in `requirements.txt` with the organisation's version.
+`scripts/signoff/assistant.py` and `request.py` are the maintained signoff bots: they came from aisignoff's example
+workflows, which aisignoff no longer ships (0.28.3). Keep them in step with aisignoff's rules when you raise
+`aisignoff` in `requirements.txt` (its changelog says what changed).

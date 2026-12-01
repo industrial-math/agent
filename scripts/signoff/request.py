@@ -1,5 +1,6 @@
-# Extracted unchanged from .github/workflows/signoff-request.yml of industrial-math/.github
-# (the Python step). IMGAgent runs it in a clone of the repository with the environment
+# From the Python step of aisignoff's example workflow examples/workflows/signoff-request.yml (aisignoff 0.28;
+# the example was removed from aisignoff with 0.28.3: this is its maintained version), with the assistant's command
+# configurable (SIGNOFF_ASSISTANT_COMMAND). IMGAgent runs it in a clone of the repository with the environment
 # GitHub Actions would give it: GITHUB_EVENT_PATH, GITHUB_REPOSITORY, GITHUB_TOKEN, ... (imgagent/jobs.py).
 import base64, json, os, re, subprocess, sys, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
@@ -139,8 +140,13 @@ if kind == "attest":
     if gen or models:
         problems.append("An attestation records a review only: leave the AI generation and the models empty "
                         "(correct a generation with \"Correct the declaration of a commit\").")
-    if not human and not ai:
-        problems.append("Give the human review, the AI review or both that you did.")
+    if not human:
+        problems.append("Give the human review that you did.")
+if ai in ("A1", "A2", "A3"):
+    # aisignoff >= 0.27: an AI review is recorded by its reviewer in a record file of the review folder, in a pull
+    # request of its own, never in SIGNOFF.toml (also not as an annotation's level)
+    problems.append(f"An AI review of {ai} is recorded by the reviewer in the review folder, not with this "
+                    "form: run `aisignoff guide --role review`. Here the AI review is A0.")
 if kind == "annotate" and not (gen and human and ai):
     problems.append("Declaring files needs all three: the AI generation, the human check and the AI review.")
 if kind == "commit":
@@ -318,7 +324,15 @@ else:
 # A GitHub App's token starts them as for any pull request.
 for wf in ([] if APP_SLUG or (unchanged and existing) else os.environ.get("DISPATCH_WORKFLOWS", "").split()):
     try:
-        api("POST", f"/repos/{REPO}/actions/workflows/{wf}/dispatches", {"ref": BRANCH})
+        # with the pull request's number, so that the lint workflow checks its description, which fails until the
+        # requester has signed off; a workflow without that input gets none
+        try:
+            api("POST", f"/repos/{REPO}/actions/workflows/{wf}/dispatches",
+                {"ref": BRANCH, "inputs": {"pull-request": str(pr["number"])}})
+        except SystemExit as e:
+            if "422" not in str(e):
+                raise
+            api("POST", f"/repos/{REPO}/actions/workflows/{wf}/dispatches", {"ref": BRANCH})
     except SystemExit as e:
         print(f"::warning::Couldn't start {wf} on {BRANCH}: {e}")
 
