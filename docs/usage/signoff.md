@@ -27,7 +27,7 @@ The form, and so the assistant, records one of three kinds:
 | Kind | Form answer | Needs |
 |---|---|---|
 | `annotate` | Declare files: how they were made and reviewed (an annotation) | at least one path, and all three levels: generation, human check and AI review |
-| `attest` | Raise the review of files I checked as they are now (an attestation, needs `[history]`) | at least one path, and a human review, an AI review or both; no generation level and no models |
+| `attest` | Raise the review of files I checked as they are now (an attestation, needs `[history]`) | at least one path and a human review; no generation level, no models and no AI review |
 | `commit` | Correct the declaration of a commit (`[[commits]]`, needs `[history]`) | a commit hash (4 to 40 hex digits) that exists in the repository, no paths, and at least one level to correct |
 
 Paths are relative to the repository root. A folder ends with `/` and covers everything in it; globs such as `notebooks/*.ipynb` are allowed.
@@ -43,14 +43,13 @@ Human review
 :   **H0** checked the result as a whole: it does what was asked and the output is plausible · **H1** ran it or reproduced the key results, and read the important parts · **H2** read every line, understood it, checked edge cases · **H3** validated it independently: new tests, a reference solution or method, or a second person's review
 
 AI review
-:   **A0** no independent AI review (the checks of the session that wrote it don't count) · **A1** a new AI session, without the original conversation, checked it · **A2** a different, capable model did that check and committed a review report · **A3** a different, capable model validated it with new evidence, committed with the report
+:   **A0** no independent AI review (the checks of the session that wrote it don't count). An independent AI review (A1 to A3) isn't recorded with the form or the assistant: since aisignoff 0.27 its reviewer records it in a record file of the review folder, in a pull request of its own (`aisignoff guide --role review`).
 
 The answers must also fit together:
 
-- G1 to G3 need the AI tools and models that wrote parts, e.g. `Claude Opus 5.5 (Anthropic)`. Models go only with G1 to G3.
-- A1 to A3 need the reviewing model and how it reviewed. A reviewing model goes only with A1 to A3.
+- G1 to G3 need the AI tools and models that wrote parts, named as the repository's gate ranks them (aisignoff 0.28), with version and, if known, the effort: `Claude Opus 5 (Anthropic) [effort=high]`. Models go only with G1 to G3. The assistant gets the ranking from `aisignoff guide`.
 - A human level needs the full name of the person who did the check (recorded as `Reviewed-by`). A responsible person goes only with a human level.
-- The `[policy]` of `SIGNOFF.toml` may require minimum levels for some paths; `aisignoff` enforces it.
+- The gate's rules (`.github/aisignoff-gate.toml` and the organisation's default) may require minimum tiers and levels for some paths; `aisignoff` enforces them on what the request writes.
 
 ## The assistant: `@IMGAgent signoff`
 
@@ -122,8 +121,7 @@ The form's fields are:
 | Which AI tools and models wrote parts of it? | one per line |
 | How did a human check it? | H0 to H3 |
 | Responsible person | full name |
-| Did an AI review it? | A0 to A3 |
-| Which model reviewed it, and how? | one per line |
+| Did an AI review it? | A0 |
 | Notes for the reviewer | quoted in the pull request |
 | Confirmation | a box that must be ticked |
 
