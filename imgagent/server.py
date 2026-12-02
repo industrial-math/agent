@@ -181,6 +181,8 @@ def check_app(app: github.App, cfg: jobs.Config, allowed: set[str]) -> None:
 def main() -> None:
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), stream=sys.stdout,
                         format="%(asctime)s %(levelname)s %(threadName)s %(message)s")
+    for handler in logging.getLogger().handlers:
+        handler.addFilter(github.RedactingFilter())
     missing = [n for n in ("IMGAGENT_APP_ID", "IMGAGENT_WEBHOOK_SECRET", "IMGAGENT_ALLOWED_OWNERS",
                            "ANTHROPIC_API_KEY") if not os.environ.get(n)]
     key = private_key()

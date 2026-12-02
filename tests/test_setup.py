@@ -290,3 +290,18 @@ def test_setup_docs(monkeypatch, tmp_path):
     data = tomllib.loads(show(origin, branch, "zensical.toml"))["project"]
     assert data["site_name"] == "Demo" and "site_url" not in data
     assert data["nav"] == [{"Demo": "index.md"}, {"FAQ": "faq.md"}, {"Guide": ["guide/index.md", "guide/install.md"]}]
+
+
+def test_setup_on_an_empty_repository_asks_for_a_first_commit(monkeypatch, tmp_path):
+    ctx, hub, origin = context(monkeypatch, tmp_path, {"a.py": "x\n"})
+
+    def empty(repo, token, dest, ref=None, **kw):
+        raise jobs.github.MissingBranch(["clone"], 128, "fatal: Remote branch main not found in upstream origin", ref)
+    monkeypatch.setattr(jobs.github, "clone", empty)
+    jobs.do_setup(ctx, commands.Job("setup", {"target": "aisignoff", "done": False}))
+    (cid, posted), = hub.comments.items()
+    posted["body"] = tick(posted["body"], "done")
+    jobs.do_setup_done(ctx, commands.Job("setup-done", {"target": "aisignoff", "comment_id": cid}))
+    assert "push a first commit to `main`" in hub.said()[-1] and "I unticked **Done**" in hub.said()[-1]
+    assert not setup.is_done(hub.comments[cid]["body"])
+    assert not any(p.endswith("/pulls") for m, p, b in hub.calls)
