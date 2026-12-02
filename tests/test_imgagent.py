@@ -538,3 +538,82 @@ def test_review_without_signoff_only_answers(monkeypatch, tmp_path):
     assert "no `SIGNOFF.toml`" in calls[-1][2]["body"] and "AI-Review-Findings: minor" in calls[-1][2]["body"]
     jobs.do_review(ctx, commands.Job("review", T(["nope"])))
     assert "there is no `nope`" in calls[-1][2]["body"]
+
+
+TOKEN = "ghs_5762720_eyJhbGciOiJFUzI1NiJ9.secret-part_x"
+
+
+@pytest.fixture
+def fake_github(tmp_path, monkeypatch):
+    """https://github.com/<owner>/<name>.git served from tmp_path/remotes, through git's insteadOf."""
+    import subprocess
+    remotes = tmp_path / "remotes"
+    (remotes / "o").mkdir(parents=True)
+    cfg = tmp_path / "gitconfig"
+    cfg.write_text(f'[url "{remotes.as_uri()}/"]\n\tinsteadOf = https://github.com/\n'
+                   "[user]\n\tname = t\n\temail = t@example.org\n")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(cfg))
+    work = tmp_path / "work"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(work)], check=True)
+    (work / "a.txt").write_text("a\n")
+    subprocess.run(["git", "-C", str(work), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(work), "commit", "-qm", "a"], check=True)
+    subprocess.run(["git", "clone", "-q", "--bare", str(work), str(remotes / "o" / "full.git")], check=True)
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remotes / "o" / "empty.git")], check=True)
+    return tmp_path
+
+
+def test_clone_keeps_the_token_out_of_the_remote_url(fake_github):
+    import subprocess
+    from imgagent import github
+    dest = fake_github / "c"
+    github.clone("o/full", TOKEN, dest, ref="main")
+    assert (dest / "a.txt").read_text() == "a\n"
+    url = subprocess.run(["git", "-C", str(dest), "config", "remote.origin.url"], capture_output=True,
+                         text=True).stdout.strip()
+    assert url == "https://github.com/o/full.git"
+    header = subprocess.run(["git", "-C", str(dest), "config", github.HEADER_KEY], capture_output=True,
+                            text=True).stdout.strip()
+    assert header == github._auth_header(TOKEN)   # so the scripts can still push
+    github.set_token(dest, "o/full", "ghs_fresh")
+    assert subprocess.run(["git", "-C", str(dest), "config", "--get-all", github.HEADER_KEY], capture_output=True,
+                          text=True).stdout.strip() == github._auth_header("ghs_fresh")
+
+
+@pytest.mark.parametrize("repo", ["o/empty", "o/full"])
+def test_clone_of_a_missing_branch_says_so(fake_github, repo):
+    from imgagent import github
+    with pytest.raises(github.MissingBranch) as e:
+        github.clone(repo, TOKEN, fake_github / "c", ref="main" if repo == "o/empty" else "dev")
+    assert "not found in upstream" in str(e.value) and TOKEN not in str(e.value)
+
+
+def test_clone_failures_carry_gits_message_and_no_token(fake_github):
+    from imgagent import github
+    with pytest.raises(github.GitError) as e:
+        github.clone("o/gone", TOKEN, fake_github / "c", ref="main")
+    assert not isinstance(e.value, github.MissingBranch)
+    assert "fatal:" in str(e.value) and "o/gone" in str(e.value) and TOKEN not in repr(e.value)
+
+
+def test_logs_never_show_tokens():
+    import base64
+    import io
+    import logging
+    from imgagent import github
+    basic = base64.b64encode(f"x-access-token:{TOKEN}".encode()).decode()
+    stream = io.StringIO()
+    handler = logging.StreamHandler(stream)
+    handler.addFilter(github.RedactingFilter())
+    log = logging.getLogger("test-redaction")
+    log.addHandler(handler)
+    try:
+        try:
+            raise RuntimeError(f"git clone https://x-access-token:{TOKEN}@github.com/o/r.git")
+        except RuntimeError:
+            log.exception("failed with %s and AUTHORIZATION: basic %s", TOKEN, basic)
+    finally:
+        log.removeHandler(handler)
+    out = stream.getvalue()
+    assert TOKEN not in out and basic not in out and "secret-part" not in out
+    assert "x-access-token:***@github.com/o/r.git" in out and "RuntimeError" in out

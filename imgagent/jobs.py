@@ -312,7 +312,7 @@ def _open_pr(ctx: Context, clone: Path, paths: list[str], *, slug: str, bot_id: 
     ai=False: IMGAgent wrote the files from the person's own settings, without a model (G0).
     body: the whole description instead of the template (a review record needs no declaration);
     announce=False: the caller says it is ready, in its own comment."""
-    git = lambda *a: subprocess.run(["git", "-C", str(clone), *a], check=True, capture_output=True, text=True)
+    git = lambda *a: github.git("-C", str(clone), *a)   # a failure says what git said
     model = (model or ctx.cfg.writer_model) if ai else None
     bot = f"{slug}[bot]"
     comment_url = (ctx.comment or ctx.issue)["html_url"]   # a command in a new issue has no comment
@@ -654,6 +654,11 @@ def _kind_in(clone: Path):
     return kind
 
 
+def _missing_branch(branch: str) -> str:
+    return (f"the repository has no `{branch}` branch to start from yet. If it is still empty, push a first "
+            f"commit to `{branch}` (a README is enough), so there is something the pull request can go into.")
+
+
 def _finish_setup(ctx: Context, target: str, comment: dict) -> None:
     body, name = comment["body"], setup.TARGETS[target]
     edit = lambda text: ctx.api("PATCH", f"/repos/{ctx.repo}/issues/comments/{comment['id']}", {"body": text})
@@ -669,7 +674,10 @@ def _finish_setup(ctx: Context, target: str, comment: dict) -> None:
     with tempfile.TemporaryDirectory(prefix="imgagent-") as tmp:
         tmp = Path(tmp)
         clone = tmp / "repo"
-        github.clone(ctx.repo, ctx.token(), clone, ref=ctx.default_branch)
+        try:
+            github.clone(ctx.repo, ctx.token(), clone, ref=ctx.default_branch)
+        except github.MissingBranch as e:
+            return problem(_missing_branch(e.branch))
         if (clone / name).exists() or (clone / name).is_symlink():
             edit(setup.finished(body, f"not needed, `{name}` exists now"))
             return _already(ctx, target)
@@ -800,6 +808,12 @@ def run(ctx: Context, job: Job) -> None:
     try:
         HANDLERS[job.kind](ctx, job)
         log.info("%s for %s#%s finished", job.kind, ctx.repo, ctx.number)
+    except github.MissingBranch as e:
+        log.warning("%s for %s#%s: %s", job.kind, ctx.repo, ctx.number, e)
+        try:
+            ctx.say(f"@{ctx.actor} IMGAgent couldn't do this (`{job.kind}`): {_missing_branch(e.branch)}")
+        except Exception:
+            log.exception("could not report the failure")
     except Exception:
         log.exception("%s failed for %s#%s", job.kind, ctx.repo, ctx.number)
         try:

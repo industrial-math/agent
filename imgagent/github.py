@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
+import os
+import re
 import subprocess
 import threading
 import time
@@ -82,24 +85,88 @@ class App:
             return self._slug, self._bot_id
 
 
+class GitError(RuntimeError):
+    """A git command failed. The message has git's own error output and never the token."""
+
+    def __init__(self, args: list[str], returncode: int, stderr: str):
+        what = redact(" ".join(args))
+        detail = stderr.strip() or "(no output)"
+        super().__init__(f"git {what} exited with {returncode}: {detail}")
+        self.returncode, self.stderr = returncode, stderr
+
+
+class MissingBranch(GitError):
+    """The branch to clone isn't there, usually because the repository is still empty."""
+
+    def __init__(self, args: list[str], returncode: int, stderr: str, branch: str):
+        super().__init__(args, returncode, stderr)
+        self.branch = branch
+
+
+TOKEN_RE = re.compile(r"\bgh[opsur]_[A-Za-z0-9_.\-]+|(?<=x-access-token:)[^@\s'\"]+|(?i:(?<=basic )[A-Za-z0-9+/=]{20,})")
+
+
+def redact(text: str) -> str:
+    """Text with GitHub tokens (and Basic credentials made from them) replaced by ***."""
+    return TOKEN_RE.sub("***", text)
+
+
+class RedactingFilter(logging.Filter):
+    """Keeps tokens out of the log, tracebacks included, whatever put them there."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        if record.exc_info and not record.exc_text:
+            record.exc_text = logging.Formatter().formatException(record.exc_info)
+        clean, exc = redact(message), redact(record.exc_text) if record.exc_text else record.exc_text
+        if clean != message:
+            record.msg, record.args = clean, None
+        record.exc_text = exc
+        return True
+
+
+def _auth_header(token: str) -> str:
+    """The header git sends to github.com: the token stays out of URLs, argv and git's own messages."""
+    return "AUTHORIZATION: basic " + base64.b64encode(f"x-access-token:{token}".encode()).decode()
+
+
+HEADER_KEY = "http.https://github.com/.extraheader"
+
+
+def git(*args: str, token: str | None = None) -> subprocess.CompletedProcess:
+    """Run git; a token is passed through the environment (GIT_CONFIG_*), never on the command line.
+    Raises GitError with git's stderr when it fails."""
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}   # a rejected token fails instead of waiting for a password
+    if token:
+        env |= {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": HEADER_KEY, "GIT_CONFIG_VALUE_0": _auth_header(token)}
+    r = subprocess.run(["git", *args], capture_output=True, text=True, env=env)
+    if r.returncode:
+        raise GitError(list(args), r.returncode, redact(r.stderr))
+    return r
+
+
 def clone(repo: str, token: str, dest: Path, *, ref: str | None = None, depth: int | None = None,
           sparse: list[str] | None = None) -> None:
-    """Clone github.com/<repo> into dest; origin keeps the token so the scripts can push."""
-    url = f"https://x-access-token:{token}@github.com/{repo}.git"
-    cmd = ["git", "clone", "-q"]
+    """Clone github.com/<repo> into dest; the clone keeps the token (as an http.extraheader in its own
+    .git/config, not in the remote URL) so the scripts can push."""
+    cmd = ["clone", "-q"]
     if ref:
         cmd += ["--branch", ref]
     if depth:
         cmd += ["--depth", str(depth)]
     if sparse is not None:
         cmd += ["--filter=blob:none", "--sparse"]
-    subprocess.run(cmd + [url, str(dest)], check=True, capture_output=True, text=True)
+    try:
+        git(*cmd, f"https://github.com/{repo}.git", str(dest), token=token)
+    except GitError as e:
+        if ref and "not found in upstream" in e.stderr:
+            raise MissingBranch(cmd, e.returncode, e.stderr, ref) from None
+        raise
+    set_token(dest, repo, token)
     if sparse:
-        subprocess.run(["git", "-C", str(dest), "sparse-checkout", "set", "--no-cone", *sparse],
-                       check=True, capture_output=True, text=True)
+        git("-C", str(dest), "sparse-checkout", "set", "--no-cone", *sparse)
 
 
 def set_token(dest: Path, repo: str, token: str) -> None:
-    """Swap a fresh token into origin (installation tokens last an hour; the docs writer can take long)."""
-    subprocess.run(["git", "-C", str(dest), "remote", "set-url", "origin",
-                    f"https://x-access-token:{token}@github.com/{repo}.git"], check=True)
+    """Swap a fresh token into the clone (installation tokens last an hour; the docs writer can take long)."""
+    git("-C", str(dest), "config", HEADER_KEY, _auth_header(token))
