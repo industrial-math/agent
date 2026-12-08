@@ -1,7 +1,8 @@
-# From the Python step of aisignoff's example workflow examples/workflows/signoff-request.yml (aisignoff 0.28;
-# the example was removed from aisignoff with 0.28.3: this is its maintained version), with the assistant's command
-# configurable (SIGNOFF_ASSISTANT_COMMAND). IMGAgent runs it in a clone of the repository with the environment
-# GitHub Actions would give it: GITHUB_EVENT_PATH, GITHUB_REPOSITORY, GITHUB_TOKEN, ... (imgagent/jobs.py).
+# The Python step of aisignoff's example workflow examples/workflows/signoff-request.yml (as of aisignoff 0.35.2),
+# with the assistant's command configurable (SIGNOFF_ASSISTANT_COMMAND) and its model ticked with aisignoff's own
+# pr-body logic (the version that wrote, and its effort, SIGNOFF_ASSISTANT_EFFORT). IMGAgent runs it in a clone of
+# the repository with the environment GitHub Actions would give it: GITHUB_EVENT_PATH, GITHUB_REPOSITORY,
+# GITHUB_TOKEN, ... (imgagent/jobs.py).
 import base64, json, os, re, subprocess, sys, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
@@ -19,6 +20,7 @@ NUMBER = ISSUE["number"]
 ASSISTANT = os.environ.get("SIGNOFF_ASSISTANT", "")
 ASKED = os.environ.get("SIGNOFF_REQUEST", "")
 ASSISTANT_CMD = os.environ.get("SIGNOFF_ASSISTANT_COMMAND") or "@signoff"
+ASSISTANT_EFFORT = os.environ.get("SIGNOFF_ASSISTANT_EFFORT", "").strip().lower()
 REQUESTER = os.environ.get("SIGNOFF_REQUESTER") or ISSUE["user"]["login"]
 REQUESTER_ID = os.environ.get("SIGNOFF_REQUESTER_ID") or ISSUE["user"]["id"]
 DEFAULT_BRANCH = EVENT["repository"]["default_branch"]
@@ -34,6 +36,7 @@ F_GEN = "How much of it did AI write?"
 F_MODELS = "Which AI tools and models wrote parts of it?"
 F_HUMAN = "How did a human check it?"
 F_RESPONSIBLE = "Responsible person"
+# not fields of the form any more (aisignoff >= 0.31): an answer that gives an AI review anyway is refused below
 F_AI = "Did an AI review it?"
 F_AI_BY = "Which model reviewed it, and how?"
 F_NOTES = "Notes for the reviewer"
@@ -123,8 +126,11 @@ kind = next((v for k, v in KINDS.items() if value(F_KIND).startswith(k)), None)
 if not kind:
     reject([f'Choose what should be recorded under "{F_KIND}".'])
 paths = [p.strip("`") for p in lines_of(F_PATHS)]
-gen, human, ai = level(F_GEN, "G"), level(F_HUMAN, "H"), level(F_AI, "A")
-models, ai_by = lines_of(F_MODELS), lines_of(F_AI_BY)
+# no AI review: with [history], SIGNOFF.toml never declares one (its AI review is A0), and without it an annotation's
+# AI review is A0 unless given; its reviewer records it in the review folder, in a pull request of its own
+gen, human = level(F_GEN, "G"), level(F_HUMAN, "H")
+models = lines_of(F_MODELS)
+ai = level(F_AI, "A")
 responsible = value(F_RESPONSIBLE).strip()
 commit = value(F_COMMIT).strip().strip("`")
 if not re.search(r"^- \[[xX]\] ", fields.get(F_CONFIRM, ""), re.M):
@@ -142,21 +148,20 @@ if kind == "attest":
                         "(correct a generation with \"Correct the declaration of a commit\").")
     if not human:
         problems.append("Give the human review that you did.")
-if ai in ("A1", "A2", "A3"):
-    # aisignoff >= 0.27: an AI review is recorded by its reviewer in a record file of the review folder, in a pull
-    # request of its own, never in SIGNOFF.toml (also not as an annotation's level)
-    problems.append(f"An AI review of {ai} is recorded by the reviewer in the review folder, not with this "
-                    "form: run `aisignoff guide --role review`. Here the AI review is A0.")
-if kind == "annotate" and not (gen and human and ai):
-    problems.append("Declaring files needs all three: the AI generation, the human check and the AI review.")
+if ai in ("A1", "A2", "A3") or lines_of(F_AI_BY):
+    # an older form, or an assistant that gives it anyway
+    problems.append("An AI review (A1-A3) is recorded by the reviewer in the review folder, not with this "
+                    "form: run `aisignoff guide --role review`. Leave it out here.")
+if kind == "annotate" and not (gen and human):
+    problems.append("Declaring files needs both: the AI generation and the human check.")
 if kind == "commit":
-    if not re.fullmatch(r"[0-9a-fA-F]{4,40}", commit):
-        problems.append(f'Write the commit hash (at least 4 hex digits) under "{F_COMMIT}".')
+    if not re.fullmatch(r"[0-9a-fA-F]{7,40}", commit):
+        problems.append(f'Write the commit hash (at least 7 hex digits) under "{F_COMMIT}".')
     elif run("git", "cat-file", "-e", f"{commit}^{{commit}}", check=False).returncode:
         problems.append(f"There is no commit `{commit}` in this repository.")
     if paths:
         problems.append(f'A commit correction takes no paths; leave "{F_PATHS}" empty.')
-    if not (gen or human or ai):
+    if not (gen or human):
         problems.append("Give at least one level to correct.")
 if human and not responsible:
     problems.append(f'Name the "{F_RESPONSIBLE}" for the human check.')
@@ -164,8 +169,6 @@ if responsible and not human:
     problems.append(f'"{F_RESPONSIBLE}" goes with a human check level; choose one, or leave the name empty.')
 if models and not gen:
     problems.append("The AI models go with an AI generation level.")
-if ai_by and not ai:
-    problems.append("The reviewing model goes with an AI review level.")
 if problems:
     reject(problems)
 
@@ -177,12 +180,12 @@ if not config.exists():
     reject(["This repository has no SIGNOFF.toml yet. Create it once with `aisignoff init` "
             "(see the aisignoff documentation), then edit this issue to run the bot again."])
 
-options = [f"{flag}={v}" for flag, v in (("--generation", gen), ("--human", human), ("--ai", ai)) if v]
+options = [f"{flag}={v}" for flag, v in (("--generation", gen), ("--human", human)) if v]
 options += [f"--assisted-by={m}" for m in models]
 options += [f"--reviewed-by={responsible}"] if human else []
-options += [f"--ai-reviewed-by={m}" for m in ai_by]
 
 if kind in ("annotate", "attest"):
+    # the requester signs it off: it goes into SIGNOFF.toml
     r = run("aisignoff", kind, *options, "--", *paths, check=False)
     if r.returncode:
         reject([f"`aisignoff {kind}` refused the request."], r.stdout + r.stderr)
@@ -190,7 +193,7 @@ else:
     toml = lambda s: json.dumps(s, ensure_ascii=False)   # a JSON string is a valid TOML basic string
     entry = ["", "[[commits]]", f"commit = {toml(commit.lower())}"]
     for key, v in (("AI-Generation", gen), ("Assisted-by", models), ("Human-Review", human),
-                   ("Reviewed-by", [responsible] if human else []), ("AI-Review", ai), ("AI-Reviewed-by", ai_by)):
+                   ("Reviewed-by", [responsible] if human else [])):
         if v:
             entry.append(f"{key} = " + (toml(v) if isinstance(v, str) else "[" + ", ".join(map(toml, v)) + "]"))
     text = config.read_text(encoding="utf-8")
@@ -240,6 +243,23 @@ def template():
     return None
 
 
+def assistant_named():
+    """The assistant's model as the gate ranks it: with the effort it ran with."""
+    if ASSISTANT_EFFORT and not re.search(r"\[[^\[\]]*\]\s*$", ASSISTANT):
+        return f"{ASSISTANT} [effort={ASSISTANT_EFFORT}]"
+    return ASSISTANT
+
+
+def with_model(text):
+    """The template with the assistant's model box ticked by aisignoff (the version that wrote, and its effort, as
+    aisignoff pr-body --model does), or unchanged when this aisignoff can't."""
+    try:
+        from aisignoff.prbody import with_models
+        return with_models(text, [ASSISTANT], ASSISTANT_EFFORT or None)[0]
+    except Exception:   # an older or newer aisignoff without this helper
+        return text
+
+
 if ASSISTANT:
     summary = [
         f"Records signoff request #{NUMBER} by @{REQUESTER} in `SIGNOFF.toml`. The `{ASSISTANT_CMD}` assistant "
@@ -266,10 +286,11 @@ summary = "\n".join(summary)
 
 tpl = template()
 if tpl is None:
-    declared = (f"AI-Generation: G1\nAssisted-by: {ASSISTANT}\nHuman-Review: \nAI-Review: A0\n" if ASSISTANT else
+    declared = (f"AI-Generation: G1\nAssisted-by: {assistant_named()}\nHuman-Review: \nAI-Review: A0\n" if ASSISTANT else
                 "AI-Generation: G0\nHuman-Review: \nAI-Review: A0\n")
+    # on a pull request opened by a bot, Reviewed-by names the Responsible person by login (aisignoff >= 0.35)
     pr_body = (summary + f"\nCloses #{NUMBER}\n\n{declared}"
-               f"Reviewed-by: {responsible or REQUESTER}\n\nResponsible person: @{REQUESTER}\n")
+               f"Reviewed-by: @{REQUESTER}\n\nResponsible person: @{REQUESTER}\n")  # the requester signs off the PR
 else:
     tpl = tpl.replace("\r\n", "\n")
     m = re.search(r"^#+ *What does this (PR|pull request) change\?.*$", tpl, re.M | re.I)
@@ -282,7 +303,10 @@ else:
     for level in ("G1" if ASSISTANT else "G0", "A0"):
         pr_body = re.sub(rf"^([-*]) \[ \] \*\*{level}\*\*", rf"\1 [x] **{level}**", pr_body,
                          count=1, flags=re.M)
+    old_body = pr_body
     if ASSISTANT:   # an AI turned the requester's words into the answers: G1 and its model
+        pr_body = with_model(pr_body)
+    if ASSISTANT and pr_body == old_body:   # aisignoff couldn't tick it: the box by its words, as before
         words = set(re.findall(r"\w+", ASSISTANT.lower()))
         family = next((m for m in re.finditer(r"^([-*]) \[ \] \*\*([^*]+)\*\*", pr_body, re.M)
                        if not re.fullmatch(r"[GHA][0-3]|Other:?", m.group(2).strip())
@@ -291,7 +315,7 @@ else:
             pr_body = pr_body[:family.start()] + family.group(0).replace("[ ]", "[x]", 1) + pr_body[family.end():]
         else:
             pr_body = re.sub(r"^([-*]) \[ \] \*\*Other:\*\*[ \t]*$", lambda m: f"{m.group(1)} [x] **Other:** "
-                             f"{ASSISTANT}", pr_body, count=1, flags=re.M)
+                             f"{assistant_named()}", pr_body, count=1, flags=re.M)
     # who is responsible for a pull request opened by a bot (read by the PR-signoff check)
     who = f"Responsible person: @{REQUESTER}"
     m = re.search(r"^#+ *AI declaration.*$", pr_body, re.M | re.I)
@@ -324,15 +348,18 @@ else:
 # A GitHub App's token starts them as for any pull request.
 for wf in ([] if APP_SLUG or (unchanged and existing) else os.environ.get("DISPATCH_WORKFLOWS", "").split()):
     try:
-        # with the pull request's number, so that the lint workflow checks its description, which fails until the
-        # requester has signed off; a workflow without that input gets none
+        # with the pull request's number, so that the lint workflow checks its description, which
+        # fails until the requester has signed off. A workflow without that input isn't started: its
+        # check would pass on the files alone, before the requester signed off
         try:
             api("POST", f"/repos/{REPO}/actions/workflows/{wf}/dispatches",
                 {"ref": BRANCH, "inputs": {"pull-request": str(pr["number"])}})
         except SystemExit as e:
             if "422" not in str(e):
                 raise
-            api("POST", f"/repos/{REPO}/actions/workflows/{wf}/dispatches", {"ref": BRANCH})
+            print(f"::error::{wf} has no 'pull-request' input, so it can't check the description of the "
+                  "pull request: list only workflows like signoff-lint.yml in DISPATCH_WORKFLOWS")
+            continue
     except SystemExit as e:
         print(f"::warning::Couldn't start {wf} on {BRANCH}: {e}")
 

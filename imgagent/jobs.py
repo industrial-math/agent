@@ -236,46 +236,40 @@ def do_ask(ctx: Context, job: Job) -> None:
 
 # ----------------------------------------------------------------------- make, update and change
 
-def _family(model: str) -> str:
-    for name in ("opus", "sonnet", "fable"):
-        if name in model:
-            return name.capitalize()
-    return "Other"
+def model_name(model: str) -> str:
+    """A model id as aisignoff's gate names the model: claude-opus-5-5 -> "Claude Opus 5.5 (Anthropic)"."""
+    m = re.fullmatch(r"claude-([a-z]+)-(\d+)(?:-(\d+))?(?:-\d{8})?", model)
+    if not m:
+        return model
+    return f"Claude {m[1].capitalize()} {m[2]}{'.' + m[3] if m[3] else ''} (Anthropic)"
 
 
-def pr_body(actor: str, comment_url: str, command_text: str, summary: str, model: str | None, review: str) -> str:
-    """The organisation's PR template, filled in for PR-signoff: G3 and the model (G0 without one), A0;
-    the requester ticks H."""
-    fam = _family(model) if model else ""
-    box = lambda f: "x" if fam == f else " "
-    g = lambda level: "x" if (level == "G3") == bool(model) else " "
-    return f"""## What does this PR change?
+# The AI declaration of the organisation's pull request template (aisignoff 0.35's template, with the model boxes of
+# the organisation's gate: industrial-math/.github, .github/PULL_REQUEST_TEMPLATE.md).
+DECLARATION = """## AI declaration
 
-Requested by @{actor} in {comment_url} (`{command_text}`).
-
-{summary.strip()}
-
-{review}
-
-## AI declaration
-
-<!-- Opened by IMGAgent; the person who asked for it is responsible. -->
+<!-- Tick what applies; the check derives the whole declaration from the ticks, and
+     the person who opened the PR is the responsible human for whatever created the change.
+     Keep the questions as they are.
+     Opened by a bot or app account? Add a line "Responsible person: @login" below this comment.
+     See CONTRIBUTING.md, "AI-assisted contributions". -->
 Responsible person: @{actor}
 
 Generation (tick exactly one: the highest level of any substantial part):
-- [{g("G0")}] **G0** Written by a human, without AI
+- [{g0}] **G0** Written by a human, without AI
 - [ ] **G1** AI-assisted: a human wrote it, AI suggested or edited parts
 - [ ] **G2** AI-generated: AI wrote substantial parts, a human directed the work and edited the result
-- [{g("G3")}] **G3** AI-autonomous: an agent produced it largely end to end
+- [{g3}] **G3** AI-autonomous: an agent produced it largely end to end
 
-AI models that wrote parts of it (G1-G3, tick all that apply):
-- [{box("Fable")}] **Claude Fable** (Anthropic)
-- [{box("Opus")}] **Claude Opus** (Anthropic)
-- [{box("Sonnet")}] **Claude Sonnet** (Anthropic)
-- [ ] **GPT Astra** (OpenAI)
-- [ ] **GPT Sol** (OpenAI)
-- [ ] **GPT Terra** (OpenAI)
-- [{box("Other")}] **Other:** {model if fam == "Other" else ""}
+AI models that wrote parts of it (G1-G3, tick all that apply, and write the effort it ran with after "effort="):
+<!-- The efforts the gate allows: Claude Sonnet 5 (Anthropic): low, medium, high, xhigh, max; Claude Opus 5 (Anthropic): low, medium, high, xhigh, max; Claude Fable 5 (Anthropic): low, medium, high, xhigh, max; GPT Terra 6 (OpenAI): low, medium, high, xhigh, max, ultra; GPT Sol 6 (OpenAI): low, medium, high, xhigh, max, ultra; GPT Astra 6 (OpenAI): low, medium, high, xhigh, max, ultra. Left empty, the model's smallest tier counts. -->
+- [ ] **Claude Sonnet 5** (Anthropic) [effort=]
+- [ ] **Claude Opus 5** (Anthropic) [effort=]
+- [ ] **Claude Fable 5** (Anthropic) [effort=]
+- [ ] **GPT Terra 6** (OpenAI) [effort=]
+- [ ] **GPT Sol 6** (OpenAI) [effort=]
+- [ ] **GPT Astra 6** (OpenAI) [effort=]
+- [ ] **Other:** 
 
 Human review (at least H0 is required; the levels build on each other: tick the highest one you did):
 - [ ] **H0** I checked the result as a whole: it does what was asked, runs, and the output is plausible
@@ -285,13 +279,33 @@ Human review (at least H0 is required; the levels build on each other: tick the 
 
 AI review (only review that is independent of the session that wrote the change; the highest ticked one counts):
 - [x] **A0** No independent AI review: none, or only the checks of the session that wrote the change
-- [ ] **A1** A new AI session, without the generating conversation, checked the final change and ran the tests. Model, if not one of the above:
-- [ ] **A2** A different, capable model did that check and committed one review report. Model and report:
-- [ ] **A3** A different, capable model validated it with new evidence (new tests, benchmarks, another method), committed with the report. Model and report:
+- [ ] **A1** A new AI session, without the generating conversation, checked the final change and ran the tests. Model, if not one of the above: 
+- [ ] **A2** A different, capable model did that check and committed one review report. Model and report: 
+- [ ] **A3** A different, capable model validated it with new evidence (new tests, benchmarks, another method), committed with the report. Model and report: 
 
-For A2 and A3, the highest severity the review found in this change itself, as its report says (none, trivial, minor, major or critical; leave it empty for A0 and A1):
-AI-Review-Findings:
+For A1, A2 and A3, the highest severity the review found in this change itself (none, trivial, minor, major or critical; for A2 and A3 as its report says; leave it empty for A0):
+AI-Review-Findings: 
 """
+
+
+def pr_body(actor: str, comment_url: str, command_text: str, summary: str, model: str | None, review: str,
+            effort: str | None = None) -> str:
+    """The organisation's PR template, filled in for the signoff check: G3 and the model's box with the version that
+    wrote and its effort (G0 without a model), A0; the requester ticks H. "Responsible person" names the requester,
+    since a bot opens the pull request."""
+    declaration = DECLARATION.format(actor=actor, g0=" " if model else "x", g3="x" if model else " ")
+    if model:
+        from aisignoff.prbody import with_models   # ticks the box as `aisignoff pr-body --model` does
+        declaration = with_models(declaration, [model_name(model)], effort)[0]
+    return f"""## What does this PR change?
+
+Requested by @{actor} in {comment_url} (`{command_text}`).
+
+{summary.strip()}
+
+{review}
+
+{declaration}"""
 
 
 def _run_writer(ctx: Context, clone: Path, tmp: Path, script: Path, args: list[str], extra: dict) -> str:
@@ -327,7 +341,8 @@ def _open_pr(ctx: Context, clone: Path, paths: list[str], *, slug: str, bot_id: 
 
     pr = ctx.api("POST", f"/repos/{ctx.repo}/pulls", {
         "title": title, "head": branch, "base": ctx.default_branch,
-        "body": body or pr_body(ctx.actor, comment_url, command_text, summary, model, review)})
+        "body": body or pr_body(ctx.actor, comment_url, command_text, summary, model, review,
+                                ctx.cfg.writer_effort)})
     try:
         ctx.api("POST", f"/repos/{ctx.repo}/issues/{pr['number']}/assignees", {"assignees": [ctx.actor]})
     except github.GitHubError as e:
@@ -448,6 +463,10 @@ def _record_review(ctx: Context, clone: Path, per_file: dict[str, str], reviewed
         declared, folder = set(project.files()), project.config.review_dir
     except Exception as e:   # ConfigError, ProjectError: a SIGNOFF.toml aisignoff can't read
         return [], f"aisignoff can't read `SIGNOFF.toml`, so the review isn't recorded: {e}"
+    if not project.config.history.enabled:
+        # aisignoff >= 0.31: record files count only with [history]; without it, `attest` is refused
+        return [], ("`SIGNOFF.toml` has no `[history]`, so the review isn't recorded: without it, aisignoff reads no "
+                    "record files, and the annotations declare the AI review.")
     if not folder:
         return [], '`SIGNOFF.toml` sets no review folder (`[review] dir = ""`), so the review isn\'t recorded.'
     groups: dict[str, list[str]] = {}
@@ -469,9 +488,12 @@ def _record_review(ctx: Context, clone: Path, per_file: dict[str, str], reviewed
             return [], f"aisignoff couldn't record the review: {why}"
         parts.append(part)
         notes |= {line.removeprefix("note: ") for line in r.stdout.splitlines() if line.startswith("note: ")}
+    # each part is a head (comments, and `version = 1` since aisignoff 0.34) and its [[attestations]]: one head, then
+    # the tables of every part
     texts = [p.read_text(encoding="utf-8") for p in parts]
-    head = "".join(line for line in texts[0].splitlines(keepends=True) if line.startswith("#"))
-    body = "".join("".join(l for l in t.splitlines(keepends=True) if not l.startswith("#")) for t in texts)
+    split = lambda t: t.partition("\n[[")
+    head = split(texts[0])[0].rstrip("\n") + "\n"
+    body = "".join("\n[[" + split(t)[2].rstrip("\n") + "\n" for t in texts if split(t)[1])
     for p in parts:
         p.unlink()
     import datetime
@@ -529,7 +551,9 @@ def do_review(ctx: Context, job: Job) -> None:
         findings = result.get("findings")
         if findings not in FINDINGS_LEVEL:
             return ctx.say(f"@{ctx.actor} `review {spec(job)}`: {result.get('markdown', 'nothing to review.')}")
-        reviewed_by = f"{name}, new session without the generating conversation, quick review requested in {comment_url}"
+        # the model as the gate ranks it, with the effort it ran with (aisignoff >= 0.28), then how it reviewed
+        reviewed_by = (f"{name} [effort={ctx.cfg.review_effort}], new session without the generating conversation, "
+                       f"quick review requested in {comment_url}")
         per_file = result.get("per_file") or {f: findings for f in result.get("files", [])}
         record, note = _record_review(ctx, clone, per_file, reviewed_by)
         url = None
@@ -791,6 +815,7 @@ def do_signoff(ctx: Context, job: Job) -> None:
         _signoff_request(ctx, {"SIGNOFF_REQUEST": out["request"], "SIGNOFF_REQUESTER": out.get("requester", ""),
                                "SIGNOFF_REQUESTER_ID": out.get("requester-id", ""),
                                "SIGNOFF_ASSISTANT": out.get("model-name", ""),
+                               "SIGNOFF_ASSISTANT_EFFORT": ctx.cfg.signoff_effort,
                                "SIGNOFF_ASSISTANT_COMMAND": command})
 
 

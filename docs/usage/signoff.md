@@ -26,15 +26,15 @@ The form, and so the assistant, records one of three kinds:
 
 | Kind | Form answer | Needs |
 |---|---|---|
-| `annotate` | Declare files: how they were made and reviewed (an annotation) | at least one path, and all three levels: generation, human check and AI review |
+| `annotate` | Declare files: how they were made and reviewed (an annotation) | at least one path, and both levels: generation and human check |
 | `attest` | Raise the review of files I checked as they are now (an attestation, needs `[history]`) | at least one path and a human review; no generation level, no models and no AI review |
-| `commit` | Correct the declaration of a commit (`[[commits]]`, needs `[history]`) | a commit hash (4 to 40 hex digits) that exists in the repository, no paths, and at least one level to correct |
+| `commit` | Correct the declaration of a commit (`[[commits]]`, needs `[history]`) | a commit hash (7 to 40 hex digits) that exists in the repository, no paths, and at least one level to correct (generation, human check or both) |
 
 Paths are relative to the repository root. A folder ends with `/` and covers everything in it; globs such as `notebooks/*.ipynb` are allowed.
 
 ### Levels
 
-Each axis has one level. The human and AI review levels build on each other: declare the highest one completed.
+Each axis has one level. The human review levels build on each other: declare the highest one completed.
 
 Generation (the highest level of any substantial part)
 :   **G0** a human wrote it without AI · **G1** a human wrote it, AI suggested or edited parts · **G2** AI wrote substantial parts, a human directed the work and edited the result · **G3** an AI agent produced it largely end to end
@@ -43,7 +43,7 @@ Human review
 :   **H0** checked the result as a whole: it does what was asked and the output is plausible · **H1** ran it or reproduced the key results, and read the important parts · **H2** read every line, understood it, checked edge cases · **H3** validated it independently: new tests, a reference solution or method, or a second person's review
 
 AI review
-:   **A0** no independent AI review (the checks of the session that wrote it don't count). An independent AI review (A1 to A3) isn't recorded with the form or the assistant: since aisignoff 0.27 its reviewer records it in a record file of the review folder, in a pull request of its own (`aisignoff guide --role review`).
+:   not recorded with the form or the assistant (aisignoff 0.31): with `[history]`, `SIGNOFF.toml` never declares an AI review, and an annotation's AI review is A0. An independent AI review (A1 to A3) is recorded by its reviewer in a record file of the review folder, in a pull request of its own (`aisignoff guide --role review`, or [review](review.md)). A request that gives one is refused.
 
 The answers must also fit together:
 
@@ -121,7 +121,6 @@ The form's fields are:
 | Which AI tools and models wrote parts of it? | one per line |
 | How did a human check it? | H0 to H3 |
 | Responsible person | full name |
-| Did an AI review it? | A0 |
 | Notes for the reviewer | quoted in the pull request |
 | Confirmation | a box that must be ticked |
 
@@ -140,7 +139,9 @@ The request step is the same for the form and the assistant:
 The title says what is recorded, for example `Declare src/solver/ (signoff request #12)`. The description follows the repository's pull request template (or the organisation's from its `.github` repository) and contains the diff of `SIGNOFF.toml`, the notes from the request and `Closes #<number>`. Its AI declaration describes the change to `SIGNOFF.toml`, not the files it declares:
 
 - from the form: **G0** and **A0**;
-- from the assistant: **G1**, the assistant's model (`SIGNOFF_MODEL_NAME`) and **A0**.
+- from the assistant: **G1**, the assistant's model (`SIGNOFF_MODEL_NAME`, ticked in the box of its family with the version that wrote and the effort `SIGNOFF_EFFORT`, as `aisignoff pr-body --model` does) and **A0**.
+
+It names you as `Responsible person: @<you>`, since IMGAgent opens it. Without a pull request template it declares with "Key: value" lines, whose `Reviewed-by` names you by login, as aisignoff 0.35 requires of a pull request opened by a bot.
 
 The pull request starts the repository's checks like any other. Its signoff check passes only once you have ticked your human review (at least H0) in the description.
 

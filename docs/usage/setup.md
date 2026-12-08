@@ -38,9 +38,12 @@ IMGAgent downloads the text of every license that `LICENSES/` lacks from the [SP
 
 The template asks for:
 
-- **Default declaration**: the paths (`**`, every file), `Reviewed-by` (your GitHub name), `Assisted-by`, `AI-Reviewed-by`, and the levels: G0, H2 and A0 by default, or TODO for a person to fill in later.
-- **History**: `[history]` is on, with the repository's default branch, the merge method (merge, squash or rebase) and what commits that declare nothing mean.
-- **More**: files that need no declaration (`exclude`), the minimum review levels (`[policy]`), and the folder where AI reviews are recorded (`[review] dir`, default `reviews`; empty for none).
+- **Default declaration**: the paths (`**`, every file), `Reviewed-by` (your GitHub name), `Assisted-by`, and the levels: G0 and H2 by default.
+- **History**: `[history]` is on, with the repository's default branch and what commits that declare nothing mean. Pull requests land as a merge or squash commit, which declares their lines (aisignoff no longer has a merge method setting).
+- **AI review of the default declaration**: `AI-Reviewed-by` and A0 to A3, only for a repository without `[history]` (static declarations give all three levels). With `[history]`, `SIGNOFF.toml` never declares an AI review (aisignoff 0.31): leave it at A0; reviewers record their reviews in the review folder, for example with [review](review.md).
+- **More**: files that need no declaration (`exclude`) and the folder where AI reviews are recorded (`[review] dir`, default `reviews`; empty for none).
+
+Minimum review levels and which models may write or review aren't part of `SIGNOFF.toml` any more: they are rules of aisignoff's gate, in `.github/aisignoff-gate.toml` on top of the organisation's default (`aisignoff/gate.toml` in its `.github` repository).
 
 The result is checked with aisignoff before the pull request: the file must be readable, and the default declaration must fit together (for example, G1 to G3 need `Assisted-by`). Once `SIGNOFF.toml` is merged, [signoff](signoff.md) and the signoff form work in the repository.
 

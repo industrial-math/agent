@@ -99,11 +99,13 @@ def test_reuse_same_folder_twice_and_mistakes():
 
 def test_signoff_template_defaults_make_a_valid_file():
     t = setup.signoff_template("pascal", C, reviewer="Pascal J", branch="main")
+    assert "TODO" not in t and "merge-method" not in t and "policy" not in t
     out = setup.signoff_toml(setup.read_form(t))
     data = tomllib.loads(out)
-    assert data["annotations"] == [{"path": "**", "AI-Generation": "G0", "Human-Review": "H2", "AI-Review": "A0",
+    # with [history], SIGNOFF.toml declares no AI review (aisignoff >= 0.31)
+    assert data["annotations"] == [{"path": "**", "AI-Generation": "G0", "Human-Review": "H2",
                                     "Reviewed-by": ["Pascal J"]}]
-    assert data["history"] == {"enabled": True, "default-branch": "main", "merge-method": "merge", "undeclared": "baseline"}
+    assert data["history"] == {"enabled": True, "default-branch": "main", "undeclared": "baseline"}
     assert "policy" not in data and "review" not in data
 
 
@@ -111,13 +113,19 @@ def test_signoff_choices_and_problems():
     t = setup.signoff_template("pascal", C, reviewer="P", branch="main")
     t = tick(tick(t, "generation=G0", False), "generation=G2")
     t = value(t, "assisted-by", "Claude Opus")
-    t = tick(tick(t, "merge-method=merge", False), "merge-method=squash")
-    t = tick(tick(t, "history", False), "policy-g3")
+    with pytest.raises(setup.SetupError, match="never declares an AI review"):
+        setup.signoff_toml(setup.read_form(tick(tick(t, "ai=A0", False), "ai=A1")))
+    with pytest.raises(setup.SetupError, match="never declares an AI review"):
+        setup.signoff_toml(setup.read_form(value(t, "ai-reviewed-by", "GPT Sol 6 (OpenAI)")))
+    t = tick(t, "history", False)   # static declarations: all three levels
     t = value(t, "exclude", "reviews/**, build/**")
     data = tomllib.loads(setup.signoff_toml(setup.read_form(t)))
     assert data["annotations"][0]["AI-Generation"] == "G2" and data["annotations"][0]["Assisted-by"] == ["Claude Opus"]
+    assert data["annotations"][0]["AI-Review"] == "A0"
     assert "history" not in data and data["exclude"] == ["reviews/**", "build/**"]
-    assert data["policy"] == {"G3": {"human": "H2", "ai": "A1"}} and "review" not in data
+    assert "policy" not in data and "review" not in data
+    a2 = value(tick(tick(t, "ai=A0", False), "ai=A2"), "ai-reviewed-by", "GPT Sol 6 (OpenAI)")
+    assert tomllib.loads(setup.signoff_toml(setup.read_form(a2)))["annotations"][0]["AI-Reviewed-by"] == ["GPT Sol 6 (OpenAI)"]
     assert tomllib.loads(setup.signoff_toml(setup.read_form(value(t, "review-dir", "./ai-reviews/"))))["review"] == {"dir": "ai-reviews"}
     assert tomllib.loads(setup.signoff_toml(setup.read_form(value(t, "review-dir", " "))))["review"] == {"dir": ""}
     with pytest.raises(setup.SetupError, match="can't read"):
