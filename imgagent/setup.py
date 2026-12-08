@@ -261,83 +261,84 @@ def _reuse_path(folder: str, is_dir) -> str:
 # ------------------------------------------------------------------------------------- aisignoff
 
 GENERATION = [("G0", "G0 written by people, without AI"), ("G1", "G1 AI-assisted"), ("G2", "G2 AI-generated"),
-              ("G3", "G3 AI-autonomous"), ("TODO", "TODO: left for a person")]
+              ("G3", "G3 AI-autonomous")]
 HUMAN = [("H0", "H0 checked as a whole"), ("H1", "H1 tested"), ("H2", "H2 read line by line"),
-         ("H3", "H3 independently validated"), ("TODO", "TODO: left for a person")]
+         ("H3", "H3 independently validated")]
 AI_REVIEW = [("A0", "A0 no independent AI review"), ("A1", "A1 context-free check"),
-             ("A2", "A2 check by a different model"), ("A3", "A3 validated by a different model"),
-             ("TODO", "TODO: left for a person")]
+             ("A2", "A2 check by a different model"), ("A3", "A3 validated by a different model")]
 
 
 def signoff_template(actor: str, handle: str, *, reviewer: str, branch: str) -> str:
     body = ["**Default declaration** (for the files that match, unless the git history says more)", "",
             text_field("path", "Paths", "**", "comma-separated globs; `**` is every file"),
             text_field("reviewed-by", "Reviewed-by", reviewer, "the responsible people, comma-separated"),
-            text_field("assisted-by", "Assisted-by", "", "the AI models, for G1 to G3"),
-            text_field("ai-reviewed-by", "AI-Reviewed-by", "", "the reviewing models, for A1 to A3"), ""]
+            text_field("assisted-by", "Assisted-by", "", "the AI models, for G1 to G3"), ""]
     body += choices("generation", "AI-Generation", GENERATION, "G0")
     body += choices("human", "Human-Review", HUMAN, "H2")
-    body += choices("ai", "AI-Review", AI_REVIEW, "A0")
-    body += ["**History** (line-level declarations from the commits' trailers)", "",
+    body += ["**History** (line-level declarations from the commits and pull requests that wrote each line)", "",
              box("history", "Use the git history (`[history]`)", True),
              text_field("default-branch", "Default branch", branch)]
-    body += [""] + choices("merge-method", "How pull requests are merged", [("merge", "merge commit"),
-                                                                           ("squash", "squash"), ("rebase", "rebase")], "merge")
-    body += choices("undeclared", "Commits that declare nothing", [
+    body += [""] + choices("undeclared", "Commits that declare nothing", [
         ("baseline", "count with the default declaration above"), ("error", "are an error")], "baseline")
+    body += ["**AI review of the default declaration** (only without the git history: with it, `SIGNOFF.toml` never "
+             "declares an AI review, and reviewers record theirs in the AI review folder)", "",
+             text_field("ai-reviewed-by", "AI-Reviewed-by", "", "the reviewing models, for A1 to A3"), ""]
+    body += choices("ai", "AI-Review", AI_REVIEW, "A0")
     body += ["**More** (optional)", "",
-             text_field("exclude", "Files that need no declaration", "", "comma-separated globs, e.g. `reviews/**`"),
-             box("policy-all", "Every file needs at least human review `H1`", False),
-             box("policy-g3", "G3 files need at least human review `H2` and AI review `A1`", False),
+             text_field("exclude", "Files that need no declaration", "", "comma-separated globs, e.g. `build/**`"),
              text_field("review-dir", "AI review folder", "reviews",
-                        "where AI reviews are recorded; it needs no declaration; empty for none")]
+                        "where AI reviews are recorded; it needs no declaration; empty for none"), "",
+             "<sub>Minimum levels and which models may write or review are rules of the gate "
+             "(`.github/aisignoff-gate.toml`, on top of the organisation's default), not of `SIGNOFF.toml`.</sub>", ""]
     return frame("aisignoff", actor, "", body, handle)
 
 
 def signoff_toml(form: Form) -> str:
     from aisignoff import config as aiconfig, model
 
+    history = form.checked("history")
     paths = _list(form.text("path")) or ["**"]
     values = {"AI-Generation": form.choice("generation", "AI-Generation"),
-              "Human-Review": form.choice("human", "Human-Review"),
-              "AI-Review": form.choice("ai", "AI-Review")}
-    for key, field_ in (("Assisted-by", "assisted-by"), ("AI-Reviewed-by", "ai-reviewed-by"), ("Reviewed-by", "reviewed-by")):
+              "Human-Review": form.choice("human", "Human-Review")}
+    ai, ai_by = form.choice("ai", "AI-Review"), _list(form.text("ai-reviewed-by"))
+    if history and (ai != "A0" or ai_by):
+        raise SetupError("with the git history, `SIGNOFF.toml` never declares an AI review (aisignoff 0.31): tick "
+                         "**A0** and leave **AI-Reviewed-by** empty. A reviewer records an AI review in the AI review "
+                         "folder, in a pull request of its own.")
+    if not history:
+        values["AI-Review"] = ai   # static declarations give all three levels
+    fields = [("Assisted-by", "assisted-by"), ("Reviewed-by", "reviewed-by")]
+    fields += [] if history else [("AI-Reviewed-by", "ai-reviewed-by")]
+    for key, field_ in fields:
         if names := _list(form.text(field_)):
             values[key] = names
     lines = ["# AI declarations for this repository: generation (G0-G3), human review (H0-H3)",
              "# and AI review (A0-A3). Set up by IMGAgent; check with: aisignoff lint",
-             "# The LAST annotation that matches a file wins.", f"version = {aiconfig.VERSION}"]
+             "# The LAST annotation that matches a file wins."
+             + (" With [history], the commits that wrote a line win over it." if history else ""),
+             f"version = {aiconfig.VERSION}"]
     if exclude := _list(form.text("exclude")):
         lines.append(f"exclude = [{', '.join(_string(e) for e in exclude)}]")
-    policy = []
-    if (line := form.line("policy-all")) and line.checked:
-        policy.append(f'"*" = {{ human = {_string((line.values or ["H1"])[0].upper())} }}')
-    if (line := form.line("policy-g3")) and line.checked:
-        human, ai = (line.values + ["H2", "A1"])[:2]
-        policy.append(f"G3 = {{ human = {_string(human.upper())}, ai = {_string(ai.upper())} }}")
-    if policy:
-        lines += ["", "[policy]", *policy]
     review_dir = form.text("review-dir").strip().removeprefix("./").strip("/")
     if review_dir != aiconfig.REVIEW_DIR:
         lines += ["", "[review]", f"dir = {_string(review_dir)}"]
+    if history:
+        lines += ["", "# Line-level declarations from git history: each line takes the levels of the commit or pull",
+                  "# request that wrote it; the annotation below counts for lines whose commit declares nothing.",
+                  "[history]", "enabled = true"]
+        if branch := form.text("default-branch"):
+            lines.append(f"default-branch = {_string(branch)}")
+        lines.append(f"undeclared = {_string(form.choice('undeclared', 'Commits that declare nothing'))}")
     lines += ["", "[[annotations]]",
               f"path = {_string(paths[0]) if len(paths) == 1 else '[' + ', '.join(_string(p) for p in paths) + ']'}"]
     for key, value in values.items():
         lines.append(f"{key} = {_string(value) if isinstance(value, str) else '[' + ', '.join(_string(v) for v in value) + ']'}")
-    if form.checked("history"):
-        lines += ["", "[history]", "enabled = true"]
-        if branch := form.text("default-branch"):
-            lines.append(f"default-branch = {_string(branch)}")
-        lines.append(f"merge-method = {_string(form.choice('merge-method', 'How pull requests are merged'))}")
-        lines.append(f"undeclared = {_string(form.choice('undeclared', 'Commits that declare nothing'))}")
     out = "\n".join(lines) + "\n"
     try:
         cfg = aiconfig.load_text(out, PurePosixPath(aiconfig.FILENAME))
     except (aiconfig.ConfigError, ValueError) as e:
         raise SetupError(f"aisignoff can't read the result: {e}") from None
-    if cfg.warnings:
-        raise SetupError("aisignoff warns about the result: " + "; ".join(cfg.warnings))
-    problems = model.validate(cfg.annotations[0].declaration(), cfg.policy, allow_todo=True)
+    problems = model.validate(cfg.annotations[0].declaration())
     if problems:
         raise SetupError("the default declaration doesn't fit together: " + "; ".join(problems) + ".")
     return out

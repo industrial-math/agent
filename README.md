@@ -49,7 +49,7 @@ form. No model is involved, so the pull requests are declared G0. An existing fi
 | Command | Template | Pull request |
 |---|---|---|
 | `setup reuse` | copyright, the common licenses as boxes (the repository's license ticked for `.`), each with the folders it is for, and two free lines for other licenses | `REUSE.toml`, and the license texts in `LICENSES/` from the SPDX license list |
-| `setup aisignoff` | the default declaration (paths, levels, names), `[history]` (on, default branch, merge method), exclusions, policy, AI review folder | `SIGNOFF.toml`, checked with aisignoff |
+| `setup aisignoff` | the default declaration (paths, levels, names), `[history]` (on, default branch), the AI review without history, exclusions, AI review folder | `SIGNOFF.toml`, checked with aisignoff |
 | `setup citation` | title, message, type, authors with ORCID, version, date, license, repository, DOI, abstract, keywords (from the repository) | `CITATION.cff` |
 | `setup docs` | site name, description, address | `zensical.toml` as `make docs` writes it, with the nav of the pages in `docs/` (and a `docs/index.md` if missing) |
 
@@ -219,5 +219,6 @@ which files `ask`, `update` and `change` read and may change or add, and the bra
 `make`, `update` and `change`, with a local git repository instead of GitHub.
 
 `scripts/signoff/assistant.py` and `request.py` are the maintained signoff bots: they came from aisignoff's example
-workflows, which aisignoff no longer ships (0.28.3). Keep them in step with aisignoff's rules when you raise
-`aisignoff` in `requirements.txt` (its changelog says what changed).
+workflows: `request.py` follows aisignoff's `examples/workflows/signoff-request.yml` (in step with 0.35.2), and
+`assistant.py` is the example aisignoff no longer ships (0.28.3). Keep them in step with aisignoff's rules when you
+raise `aisignoff` in `requirements.txt` (its changelog says what changed).

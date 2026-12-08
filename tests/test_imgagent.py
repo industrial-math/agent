@@ -154,8 +154,9 @@ def test_read_outputs(tmp_path):
 
 
 def test_pr_body_ticks_the_model():
-    body = jobs.pr_body("pascal", "https://x", "@IMGAgent make docs", "Rebuilt.", "claude-opus-5-5", "Review it.")
-    assert "- [x] **Claude Opus**" in body and "- [ ] **Claude Sonnet**" in body
+    body = jobs.pr_body("pascal", "https://x", "@IMGAgent make docs", "Rebuilt.", "claude-opus-5-5", "Review it.",
+                        "medium")
+    assert "- [x] **Claude Opus 5.5** (Anthropic) [effort=medium]" in body and "- [ ] **Claude Sonnet 5** (Anthropic) [effort=]" in body
     assert "Responsible person: @pascal" in body and "- [x] **G3**" in body and "- [x] **A0**" in body
 
 
@@ -485,7 +486,7 @@ def test_unanswered_only_checks_for_a_bot_comment(monkeypatch, tmp_path, comment
     assert ran
 
 
-SIGNOFF = 'version = 4\n\n[[annotations]]\npath = "**"\nAI-Generation = "G0"\nHuman-Review = "H0"\nAI-Review = "A0"\nReviewed-by = ["Pascal"]\n'
+SIGNOFF = 'version = 4\n\n[history]\nenabled = true\n\n[[annotations]]\npath = "**"\nAI-Generation = "G0"\nHuman-Review = "H0"\nReviewed-by = ["Pascal"]\n'
 REVIEW_SCRIPT = ("import json\n"
                  "assert os.environ['TARGETS'] == 'docs' and os.environ['CONTEXT'] == 'src'\n"
                  "assert os.environ['REVIEW_MODEL'] == 'claude-sonnet-5-5' and os.environ['FOCUS'] == 'install'\n"
@@ -514,8 +515,9 @@ def test_review_records_an_a1_attestation(monkeypatch, tmp_path):
     assert {a["path"]: a["AI-Review-Findings"] for a in atts} == {"docs/a.md": "minor", "docs/b.md": "none",
                                                                    "docs/c.md": "none"}
     assert text.count("# An independent AI review") == 1 and all(a["AI-Review"] == "A1" for a in atts)
+    assert tomllib.loads(text)["version"] == 1   # the record format of aisignoff >= 0.34, once
     att = atts[0]
-    assert att["AI-Reviewed-by"] == ["Claude Sonnet 5.5 (Anthropic), new session without the generating conversation, "
+    assert att["AI-Reviewed-by"] == ["Claude Sonnet 5.5 (Anthropic) [effort=low], new session without the generating conversation, "
                                      "quick review requested in https://github.com/o/r/issues/7#c1"]
     pr = next(b for m, p, b in calls if p.endswith("/pulls"))
     assert pr["title"] == "Record a quick review of docs (A1, highest finding: minor)"

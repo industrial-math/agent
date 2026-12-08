@@ -28,8 +28,10 @@ See [make docs](../usage/make-docs.md) for details.
 The signoff assistant and the issue form *Signoff: declare or attest files* both record their results in `SIGNOFF.toml`. If the file is missing, IMGAgent refuses the request and asks a maintainer to create the file once:
 
 ```bash
-aisignoff init
+aisignoff init --history
 ```
+
+or with `@IMGAgent setup aisignoff`. With `--history`, `init` also writes the repository's gate file `.github/aisignoff-gate.toml` (on top of the organisation's default), which holds minimum review levels and model tiers.
 
 The resulting pull requests follow the organisation's PR template, so the *PR-signoff* check runs on them. They are opened by a GitHub App, so they trigger the repository's checks like any other pull request. See [signoff](../usage/signoff.md).
 

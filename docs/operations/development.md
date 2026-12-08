@@ -49,7 +49,7 @@ pip install -r requirements.txt pytest
 | Package | Version |
 |---|---|
 | `anthropic` | `2.8.0` |
-| `aisignoff` | `1.0.0rc8` |
+| `aisignoff` | `0.35.2` |
 | `PyJWT[crypto]` | `2.15.1` |
 
 The container image uses Python 3.13 (`python:3.13-slim`) and installs `git` for the clones.
@@ -90,9 +90,9 @@ Without `SUMMARY_FILE` (for `update.py` and `write_docs.py`) or `ANSWER_FILE` (f
 
 ## Keep the signoff scripts in sync
 
-`scripts/signoff/assistant.py` and `scripts/signoff/request.py` are the maintained versions of the signoff bots. They came from the Python steps of aisignoff's example workflows (`signoff-assistant.yml`, `signoff-request.yml`), which aisignoff no longer ships since 0.28.3. When you raise `aisignoff` in `requirements.txt`:
+`scripts/signoff/assistant.py` and `scripts/signoff/request.py` are the maintained versions of the signoff bots. They came from the Python steps of aisignoff's example workflows: `request.py` follows `examples/workflows/signoff-request.yml`, which aisignoff still ships (last brought in step with 0.35.2), and `assistant.py` comes from `signoff-assistant.yml`, which aisignoff no longer ships since 0.28.3. When you raise `aisignoff` in `requirements.txt`:
 
-1. Read aisignoff's changelog for changes to what the form may record (levels, names, the gate's rules).
+1. Read aisignoff's changelog for changes to what the form may record (levels, names, the gate's rules), and diff the Python step of its `signoff-request.yml` against `request.py`.
 2. Bring both scripts in step: the checks of the answers, and what they pass to `aisignoff`.
 3. Keep the header comment at the top of each file. It records where the code comes from and how IMGAgent runs it.
 

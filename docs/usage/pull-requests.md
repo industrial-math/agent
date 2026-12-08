@@ -104,12 +104,12 @@ The declaration names the requester as `Responsible person: @<requester>`. Part 
 | Part | Pre-filled |
 |---|---|
 | Generation | **G3** AI-autonomous |
-| AI models | the family of the writer model: **Claude Opus**, **Claude Sonnet** or **Claude Fable**, chosen by whether the model id contains `opus`, `sonnet` or `fable`. Any other model ticks **Other** and names the model id. |
+| AI models | the box of the writer model's family, as `aisignoff pr-body --model` ticks it: the box names the version that wrote and the effort (`WRITER_EFFORT`), for example **Claude Opus 5.5** (Anthropic) [effort=medium] from `claude-opus-5-5`. A model id that isn't `claude-<family>-<version>`, or a model without a box, ticks **Other** and names it. |
 | Human review | nothing ticked |
 | AI review | **A0** No independent AI review |
 | AI-Review-Findings | empty |
 
-With the default `claude-opus-5-5`, **Claude Opus** is ticked.
+With the default `claude-opus-5-5` and effort `medium`, `- [x] **Claude Opus 5.5** (Anthropic) [effort=medium]` is ticked. The boxes are those of the organisation's pull request template (aisignoff's template with the models of the organisation's gate); the gate ranks the model by its version and effort.
 
 ## What the requester does
 
