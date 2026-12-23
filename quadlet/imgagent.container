@@ -1,0 +1,33 @@
+# IMGAgent as a rootless Podman quadlet, the counterpart of compose.yaml. It publishes no port: cloudflared reaches
+# it as http://imgagent:8080 on the network "web". Setup: docs/getting-started/quadlet.md
+[Unit]
+Description=IMGAgent, the GitHub bot of the Industrial Mathematics Group
+
+[Container]
+ContainerName=imgagent
+Image=ghcr.io/industrial-math/agent:latest
+AutoUpdate=registry
+Network=web.network
+# the same settings as compose's .env, but without quotes around values: Podman would keep them
+EnvironmentFile=%h/.config/imgagent/imgagent.env
+# the App's private key, mounted at /run/secrets/imgagent_private_key, where entrypoint.sh looks for it;
+# only readable by the container's user (uid 10001)
+Secret=imgagent_private_key,uid=10001,gid=10001,mode=0400
+ReadOnly=true
+# the clones of the repositories (removed after each job) and git's config; in memory, so it counts towards --memory
+Tmpfs=/tmp:size=1g
+DropCapability=ALL
+NoNewPrivileges=true
+PodmanArgs=--memory=1536m --memory-swap=1536m --pids-limit=512
+HealthCmd=python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=4)"
+HealthInterval=30s
+HealthTimeout=5s
+
+[Service]
+Restart=always
+RestartSec=10
+# the first start pulls the image
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

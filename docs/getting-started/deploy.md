@@ -1,6 +1,6 @@
 # Run the container
 
-IMGAgent runs as a single container built from this repository with Docker Compose. This page covers starting it with Dockge or plain `docker compose`, the settings it needs, and what the container is set up to do.
+IMGAgent runs as a single container built from this repository with Docker Compose. This page covers starting it with Dockge or plain `docker compose`, the settings it needs, and what the container is set up to do. On a server with rootless Podman, use the [quadlets](quadlet.md) instead.
 
 Before you start, you need the App ID, the webhook secret and the downloaded private key from [Register and install the GitHub App](github-app.md), and a Claude Console API key.
 

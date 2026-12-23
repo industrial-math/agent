@@ -4,7 +4,7 @@ Setting up IMGAgent takes six steps: reserve the name, register the GitHub App, 
 
 ## What you need
 
-- **A server with Docker.** IMGAgent runs as one container, built locally from this repository. The README uses a VPS with Dockge, but `docker compose` on its own works too.
+- **A server with Docker.** IMGAgent runs as one container, built locally from this repository. The README uses a VPS with Dockge, but `docker compose` on its own works too, and so do [Podman quadlets](quadlet.md).
 - **A domain with HTTPS.** GitHub sends its webhooks to `https://<your-domain>/webhook`. The container listens on `127.0.0.1:8080`, so you need a reverse proxy or a tunnel in front of it.
 - **A Claude Console API key** (`ANTHROPIC_API_KEY`). Put it in a workspace with a spend limit if you can.
 - **A GitHub account that can create an organisation and install Apps** on the account whose repositories IMGAgent should serve, for example `industrial-math`.

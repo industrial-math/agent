@@ -1,0 +1,26 @@
+# The Cloudflare Tunnel: connects out to Cloudflare, so the server needs no open ports. Which hostname goes to which
+# container is set in the Cloudflare dashboard. One tunnel serves all sites on the server: leave this file out if a
+# cloudflared quadlet already runs on the network "web".
+# The token: podman secret create cf_tunnel_token -   (see docs/getting-started/quadlet.md)
+[Unit]
+Description=Cloudflare Tunnel
+
+[Container]
+ContainerName=cloudflared
+Image=docker.io/cloudflare/cloudflared:latest
+AutoUpdate=registry
+Network=web.network
+Secret=cf_tunnel_token,type=env,target=TUNNEL_TOKEN
+Exec=tunnel --no-autoupdate run
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+
+[Service]
+Restart=always
+RestartSec=10
+# the first start pulls the image
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

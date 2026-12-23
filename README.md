@@ -144,6 +144,9 @@ Without Dockge, the same is `docker compose up -d --build` in this folder.
 **Updating:** `git pull`, then `docker compose up -d --build` (Dockge's terminal for the stack, or the shell).
 Dockge's *Update* button only pulls images, which doesn't rebuild a locally built one.
 
+**With rootless Podman** instead of Docker, use the quadlets in `quadlet/` (IMGAgent, a shared network and a
+Cloudflare Tunnel, without open ports): `docs/getting-started/quadlet.md` has the steps and replaces section 5.
+
 ## 5. Expose it to GitHub
 
 GitHub must reach `https://<your-domain>/webhook`. `compose.yaml` publishes the container on

@@ -1,0 +1,4 @@
+# The network shared by cloudflared and everything it publishes: containers on it reach each other by name
+# (http://imgagent:8080). Leave this file out if the server already has a web.network quadlet.
+[Network]
+NetworkName=web

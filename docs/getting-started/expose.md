@@ -37,7 +37,7 @@ Any other path gets `404 not found`. The Webhook URL in the App's settings must 
     Create a proxy host for your domain that forwards to `127.0.0.1:8080` (or to the container `imgagent:8080` on a shared Docker network), with a Let's Encrypt certificate.
 
 === "Cloudflare Tunnel"
-    No open ports on the host: point a Cloudflare Tunnel at `http://127.0.0.1:8080`.
+    No open ports on the host: point a Cloudflare Tunnel at `http://127.0.0.1:8080`. If `cloudflared` runs in a container, see [Run it with Podman quadlets](quadlet.md).
 
 ### When the proxy runs in another container
 
