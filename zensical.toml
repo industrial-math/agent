@@ -15,6 +15,7 @@ nav = [
     "getting-started/github-app.md",
     "getting-started/deploy.md",
     "getting-started/expose.md",
+    "getting-started/quadlet.md",
     "getting-started/per-repository.md",
   ] },
   { "Using IMGAgent" = [
